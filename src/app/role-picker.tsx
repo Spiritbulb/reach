@@ -1,15 +1,16 @@
+import { fetchRole, routeForRole } from '@/lib/role';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-    Animated,
-    Easing,
-    ImageSourcePropType,
-    Pressable,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Animated,
+  Easing,
+  ImageSourcePropType,
+  Pressable,
+  StyleSheet,
+  Text,
+  View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, type } from './_theme';
@@ -19,17 +20,37 @@ const BACKGROUND: ImageSourcePropType = require('@/assets/images/hero-bg-2.jpg')
 
 export default function RolePicker() {
   const router = useRouter();
+  const [status, setStatus] = useState<'checking' | 'ready' | 'error'>('checking');
 
   const headAnim = useRef(new Animated.Value(0)).current;
   const buyAnim = useRef(new Animated.Value(0)).current;
   const deliverAnim = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    SecureStore.getItemAsync('reach_role').then((role) => {
-      if (role === 'rch-vendor') router.replace('/deliver/dashboard');
-      if (role === 'rch-customer') router.replace('/buy');
-    });
+  const check = useCallback(async () => {
+    setStatus('checking');
+    try {
+      const role = await fetchRole();
+      if (role) {
+        router.replace(routeForRole(role) as any);
+        return;
+      }
+      setStatus('ready'); // no role yet, show the picker
+    } catch (e) {
+      if (e instanceof Error && e.message === 'unauthenticated') {
+        router.replace('/'); // landing route
+        return;
+      }
+      setStatus('error'); // network or server hiccup, never show the picker
+    }
+  }, [router]);
 
+  useEffect(() => {
+    check();
+  }, [check]);
+
+  // only animate once we know the picker is actually needed
+  useEffect(() => {
+    if (status !== 'ready') return;
     const run = (v: Animated.Value, delay: number) =>
       Animated.timing(v, {
         toValue: 1,
@@ -39,12 +60,32 @@ export default function RolePicker() {
         useNativeDriver: true,
       });
     Animated.parallel([run(headAnim, 0), run(buyAnim, 150), run(deliverAnim, 300)]).start();
-  }, []);
+  }, [status]);
 
   const rise = (v: Animated.Value) => ({
     opacity: v,
     transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }],
   });
+
+  if (status !== 'ready') {
+    return (
+      <View style={styles.screen}>
+        <ExpoImage source={BACKGROUND} contentFit="cover" style={StyleSheet.absoluteFill} />
+        <SafeAreaView style={[styles.content, { alignItems: 'center' }]}>
+          {status === 'checking' ? (
+            <ActivityIndicator size="large" color={colors.tint} />
+          ) : (
+            <>
+              <Text style={styles.subtitle}>Couldn't load your account.</Text>
+              <Pressable onPress={check} style={{ marginTop: 16 }}>
+                <Text style={{ color: colors.tint, fontWeight: '700', fontSize: 17 }}>Try again</Text>
+              </Pressable>
+            </>
+          )}
+        </SafeAreaView>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>

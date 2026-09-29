@@ -19,6 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
+        "android.permission.RECORD_AUDIO",
         "android.permission.RECORD_AUDIO"
       ],
       "package": "app.spiritb.reach"
@@ -32,7 +33,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#1c2228",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
@@ -63,6 +64,12 @@
       "eas": {
         "projectId": "120635c0-b5b3-408c-82bd-5ae66c8e3c27"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/120635c0-b5b3-408c-82bd-5ae66c8e3c27"
     }
   }
 }

@@ -1,6 +1,8 @@
 import { Stack, useRouter } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
+SplashScreen.preventAutoHideAsync();
 WebBrowser.maybeCompleteAuthSession();
 
 import { getValidAccessToken, handleAuthCallbackUrl } from '@/lib/auth';

@@ -2,10 +2,20 @@ import * as Linking from 'expo-linking';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 
+type Session = {
+  accessToken: string;
+  refreshToken: string;
+};
+
+async function saveSession(session: Session): Promise<Session> {
+  await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
+  return session;
+}
+
 const MCLOUD_ORIGIN = 'https://mcloud.co.ke';
 const SESSION_KEY = 'reach_session'; // stores { accessToken, refreshToken }
 
-export async function signInWithGoogle(): Promise<{ accessToken: string; refreshToken: string }> {
+export async function signInWithGoogle(): Promise<Session> {
   // 1. Ask mcloud for the WorkOS authorization URL
   const startRes = await fetch(`${MCLOUD_ORIGIN}/api/mobile/auth/google/start`, { method: 'POST' });
   if (!startRes.ok) throw new Error('Could not start Google sign-in');
@@ -22,7 +32,7 @@ export async function signInWithGoogle(): Promise<{ accessToken: string; refresh
   return handleAuthCallbackUrl(result.url);
 }
 
-export async function handleAuthCallbackUrl(url: string): Promise<{ accessToken: string; refreshToken: string }> {
+export async function handleAuthCallbackUrl(url: string): Promise<Session> {
   const { queryParams } = Linking.parse(url);
   const error = queryParams?.error as string | undefined;
   const ticket = queryParams?.ticket as string | undefined;
@@ -39,8 +49,42 @@ export async function handleAuthCallbackUrl(url: string): Promise<{ accessToken:
   if (!redeemRes.ok) throw new Error('That link has expired. Please try again.');
   const { accessToken, refreshToken } = await redeemRes.json();
 
-  await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify({ accessToken, refreshToken }));
-  return { accessToken, refreshToken };
+return saveSession({ accessToken, refreshToken });;
+}
+
+export async function signInWithSpecialAccess(
+  email: string,
+  password: string,
+): Promise<Session> {
+  const response = await fetch(`${MCLOUD_ORIGIN}/api/mobile/auth/verify`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+      password,
+    }),
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(
+      typeof data?.message === 'string'
+        ? data.message
+        : 'Your email or password is incorrect.',
+    );
+  }
+
+  if (!data?.accessToken || !data?.refreshToken) {
+    throw new Error('The server returned an invalid session.');
+  }
+
+  return saveSession({
+    accessToken: data.accessToken,
+    refreshToken: data.refreshToken,
+  });
 }
 
 export async function getSession(): Promise<{ accessToken: string; refreshToken: string } | null> {

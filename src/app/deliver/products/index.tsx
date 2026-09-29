@@ -108,6 +108,6 @@ const styles = StyleSheet.create({
   thumbPlaceholderText: { fontSize: 18, fontWeight: '600', color: colors.secondaryLabel },
   productName: { fontSize: 15, fontWeight: '600', color: colors.label },
   productPrice: { fontSize: 13, color: colors.secondaryLabel, marginTop: 2 },
-  stock: { fontSize: 12, color: colors.tertiaryLabel, marginTop: 2 },
+  stock: { fontSize: 12, color: colors.secondaryLabel, marginTop: 2 },
   chevron: { fontSize: 20, color: colors.tertiaryLabel, marginLeft: 8 },
 });
