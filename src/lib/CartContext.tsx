@@ -13,6 +13,8 @@ function cartReducer(state: CartState, action: CartAction): CartState {
     case 'add': {
       const existing = state.lines.find((l) => l.product.id === action.product.id);
       if (existing) {
+        const max = action.product.stockLeft ?? Infinity;
+        if (existing.qty >= max) return state;
         return {
           lines: state.lines.map((l) =>
             l.product.id === action.product.id ? { ...l, qty: l.qty + 1 } : l
@@ -27,7 +29,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       }
       return {
         lines: state.lines.map((l) =>
-          l.product.id === action.productId ? { ...l, qty: action.qty } : l
+          l.product.id === action.productId ? { ...l, qty: Math.min(action.qty, l.product.stockLeft ?? Infinity) } : l
         ),
       };
     }
