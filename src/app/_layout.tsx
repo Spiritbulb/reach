@@ -7,6 +7,8 @@ WebBrowser.maybeCompleteAuthSession();
 
 import UpdateModal from '@/components/update-modal';
 import { getValidAccessToken, handleAuthCallbackUrl } from '@/lib/auth';
+import { ROLE_ROUTES } from '@/lib/role';
+import { stackScreen } from '@/ui/nav';
 import * as Linking from 'expo-linking';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect } from 'react';
@@ -40,11 +42,7 @@ export default function RootLayout() {
         if (!token || done) return; // stay on Landing
         const role = await SecureStore.getItemAsync('reach_role');
         if (done) return;
-        if (!role) {
-          router.replace('/role-picker');
-          return;
-        }
-        router.replace(role === 'rch-vendor' ? '/deliver/dashboard' : '/buy');
+        router.replace(((role && ROLE_ROUTES[role]) || '/role-picker') as never);
       } catch {
         // network hiccup, fall through to Landing
       }
@@ -87,7 +85,7 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ ...stackScreen, headerShown: false }} />
       <UpdateModal />
     </>
   );

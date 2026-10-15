@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "reach",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/expo.icon"
     },
@@ -18,10 +18,6 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.RECORD_AUDIO"
-      ],
       "package": "app.spiritb.reach"
     },
     "web": {
@@ -41,7 +37,30 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Reach needs access to your photos so you can update product pictures."
+          "photosPermission": "Reach needs access to your photos so you can choose product pictures.",
+          "cameraPermission": "Reach needs the camera so you can photograph your products.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Reach uses your location once, to suggest the delivery area closest to you."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Reach needs the camera to scan a store key QR code and to photograph products.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#d6bd3e"
         }
       ],
       "expo-web-browser",
@@ -70,7 +89,7 @@
     },
     "updates": {
       "url": "https://u.expo.dev/120635c0-b5b3-408c-82bd-5ae66c8e3c27",
-      "fallbackToCacheTimeout": 5000 
+      "fallbackToCacheTimeout": 5000
     }
   }
 }

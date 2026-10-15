@@ -1,287 +1,123 @@
+import { useCart } from '@/lib/CartContext';
+import { productCache } from '@/lib/productCache';
+import { AccountButton } from '@/ui/AccountButton';
+import { CartBar } from '@/ui/CartBar';
+import { Button, color, EmptyState, haptic, kes, radius, space, Text } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import {
-    Animated,
-    Dimensions,
-    Easing,
-    FlatList,
-    Image,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Header } from '../../components/header';
-import { useCart } from '../../lib/CartContext';
-import { productCache } from '../../lib/productCache';
-import { colors, type as t } from '../_theme';
-
-const { width: W } = Dimensions.get('window');
+import { Image } from 'expo-image';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, Linking, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 export default function ProductPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { count, addToCart } = useCart();
+  const { width } = useWindowDimensions();
+  const { cart, addToCart, setCartLine } = useCart();
   const product = productCache.get(String(id));
-
-  const [qty, setQty] = useState(1);
   const [page, setPage] = useState(0);
-  const [added, setAdded] = useState(false);
   const [failed, setFailed] = useState<Record<number, boolean>>({});
-
-  const enter = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(enter, {
-      toValue: 1,
-      duration: 450,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, []);
 
   if (!product) {
     return (
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-        <Header onCartPress={() => router.push('/buy/cart')} cartCount={count} showMenu />
-        <View style={styles.missing}>
-          <Ionicons name="alert-circle-outline" size={40} color="#6b6a6a" />
-          <Text style={styles.missingTitle}>Couldn't find that item</Text>
-          <Pressable onPress={() => router.replace('/buy')}>
-            <Text style={styles.link}>Back to browse</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
+      <View style={{ flex: 1, backgroundColor: color.bg }}>
+        <EmptyState icon="alert-circle-outline" title="Couldn’t find that item" action={{ label: 'Back to browse', onPress: () => router.replace('/buy') }} />
+      </View>
     );
   }
 
-  const images = product.images?.length ? product.images : [];
-  const total = product.buyerPrice * qty;
-  const description = product.description;
-  const maxQty = product.stockLeft == null ? 20 : Math.min(20, product.stockLeft);
-
-  function handleAdd() {
-    for (let i = 0; i < qty; i++) addToCart(product!);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 1200);
-  }
+  const inCart = cart.find((l) => l.product.id === product.id)?.qty ?? 0;
+  const max = product.stockLeft ?? Infinity;
+  const images = product.images ?? [];
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <Header onCartPress={() => router.push('/buy/cart')} cartCount={count} showMenu />
-
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 130 }}>
-        {/* image gallery */}
-        <View style={styles.galleryWrap}>
-          {images.length > 0 ? (
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      <Stack.Screen options={{ headerRight: () => <AccountButton /> }} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+        <View style={{ width, aspectRatio: 1, backgroundColor: color.surface }}>
+          {images.length ? (
             <FlatList
               data={images}
               horizontal
               pagingEnabled
               showsHorizontalScrollIndicator={false}
               keyExtractor={(u, i) => `${i}-${u}`}
-              onMomentumScrollEnd={(e) =>
-                setPage(Math.round(e.nativeEvent.contentOffset.x / (W - 32)))
-              }
+              onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
               renderItem={({ item, index }) =>
                 failed[index] ? (
-                  <View style={[styles.slide, styles.placeholder]}>
-                    <Text style={styles.placeholderText}>{product.name.charAt(0).toUpperCase()}</Text>
+                  <View style={{ width, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text variant="largeTitle" tone="tertiary">{product.name.charAt(0).toUpperCase()}</Text>
                   </View>
                 ) : (
-                  <Image
-                    source={{ uri: item }}
-                    style={styles.slide}
-                    resizeMode="cover"
-                    onError={() => setFailed((f) => ({ ...f, [index]: true }))}
-                  />
+                  <Image source={{ uri: item }} style={{ width, aspectRatio: 1 }} contentFit="cover" transition={150} onError={() => setFailed((f) => ({ ...f, [index]: true }))} accessibilityLabel={`${product.name}, photo ${index + 1}`} />
                 )
               }
             />
           ) : (
-            <View style={[styles.slide, styles.placeholder]}>
-              <Text style={styles.placeholderText}>{product.name.charAt(0).toUpperCase()}</Text>
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <Text variant="largeTitle" tone="tertiary">{product.name.charAt(0).toUpperCase()}</Text>
             </View>
           )}
-
           {images.length > 1 && (
-            <View style={styles.dots}>
+            <View style={{ position: 'absolute', bottom: space.md, alignSelf: 'center', flexDirection: 'row', gap: 6 }}>
               {images.map((_, i) => (
-                <View key={i} style={[styles.dot, i === page && styles.dotActive]} />
+                <View key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: i === page ? color.label : 'rgba(255,255,255,0.35)' }} />
               ))}
             </View>
           )}
         </View>
 
-        <Animated.View
-          style={[
-            styles.body,
-            {
-              opacity: enter,
-              transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
-            },
-          ]}
-        >
-          <View style={styles.vendorRow}>
-            <Ionicons name="storefront-outline" size={14} color="#8a8a8e" />
-            <Text style={styles.vendor}>{product.vendorName}</Text>
+        <View style={{ padding: space.lg }}>
+          <Text variant="title1">{product.name}</Text>
+          <Text variant="title2" tone="tint" style={{ marginTop: space.xs }}>{kes(product.buyerPrice)}</Text>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.md, flexWrap: 'wrap', gap: space.sm }}>
+            <Text variant="subhead" tone="secondary">Sold by</Text>
+            <Text variant="subhead">{product.vendorName}</Text>
+            {product.storeUrl ? (
+              <Pressable onPress={() => Linking.openURL(product.storeUrl!).catch(() => {})} hitSlop={10}>
+                <Text variant="subhead" tone="tint">Visit store</Text>
+              </Pressable>
+            ) : null}
           </View>
 
-          {product.inStock && product.stockLeft != null && product.stockLeft <= 5 && (
-  <Text style={styles.lowStock}>Only {product.stockLeft} left</Text>
-)}
-{!product.inStock && <Text style={styles.soldOut}>Sold out</Text>}
+          {!product.inStock ? (
+            <Text variant="callout" tone="danger" style={{ marginTop: space.md }}>Sold out</Text>
+          ) : product.stockLeft != null && product.stockLeft <= 5 ? (
+            <Text variant="callout" tone="warning" style={{ marginTop: space.md }}>Only {product.stockLeft} left</Text>
+          ) : null}
 
-          <Text style={styles.name}>{product.name}</Text>
-          <Text style={styles.price}>KES {product.buyerPrice.toLocaleString()}</Text>
-
-          {!!description && (
-            <>
-              <Text style={styles.sectionHeader}>ABOUT</Text>
-              <Text style={styles.description}>{description}</Text>
-            </>
-          )}
-
-          <Text style={styles.sectionHeader}>DELIVERY</Text>
-          <View style={styles.infoCard}>
-            <Ionicons name="bicycle-outline" size={20} color={colors.tint} />
-            <Text style={styles.infoText}>
-              Delivered to you by a courier. You'll pay with M-Pesa at checkout.
-            </Text>
-          </View>
-        </Animated.View>
+          {product.description ? (
+            <Text variant="body" tone="secondary" style={{ marginTop: space.lg }}>{product.description}</Text>
+          ) : null}
+        </View>
       </ScrollView>
 
-      {/* sticky action bar */}
-      <View style={styles.actionWrap} pointerEvents="box-none">
-        <View style={styles.actionBar}>
-          <View style={styles.stepper}>
-            <Pressable
-              hitSlop={8}
-              onPress={() => setQty((q) => Math.max(1, q - 1))}
-              disabled={qty <= 1}
-              style={qty <= 1 && { opacity: 0.35 }}
-            >
-              <Ionicons name="remove" size={20} color={colors.label} />
-            </Pressable>
-            <Text style={styles.qty}>{qty}</Text>
-            <Pressable hitSlop={8} onPress={() => setQty((q) => Math.min(maxQty, q + 1))} disabled={qty >= maxQty}
-  style={qty >= maxQty && { opacity: 0.35 }}>
-  <Ionicons name="add" size={20} color={colors.label} />
-</Pressable>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.lg, paddingBottom: space.xl, backgroundColor: color.bg, borderTopWidth: 0.5, borderTopColor: color.separator }}>
+        {inCart === 0 ? (
+          <Button
+            title={product.inStock ? `Add to cart · ${kes(product.buyerPrice)}` : 'Sold out'}
+            disabled={!product.inStock}
+            onPress={() => {
+              haptic.success();
+              addToCart(product);
+            }}
+          />
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: color.surface, borderRadius: radius.md }}>
+              <Pressable accessibilityLabel="Remove one" hitSlop={6} onPress={() => { haptic.select(); setCartLine(product.id, inCart - 1); }} style={{ width: 50, height: 50, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="remove" size={22} color={color.tint} />
+              </Pressable>
+              <Text variant="headline" style={{ minWidth: 28, textAlign: 'center' }}>{inCart}</Text>
+              <Pressable accessibilityLabel="Add one" disabled={inCart >= max} hitSlop={6} onPress={() => { haptic.select(); addToCart(product); }} style={{ width: 50, height: 50, alignItems: 'center', justifyContent: 'center', opacity: inCart >= max ? 0.35 : 1 }}>
+                <Ionicons name="add" size={22} color={color.tint} />
+              </Pressable>
+            </View>
+            <Button title="View cart" variant="secondary" onPress={() => router.push('/buy/cart')} style={{ flex: 1 }} />
           </View>
-
-          <Pressable
-  style={({ pressed }) => [
-    styles.addBtn,
-    added && styles.addBtnDone,
-    !product.inStock && styles.addBtnOff,
-    pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] },
-  ]}
-  onPress={handleAdd}
-  disabled={added || !product.inStock}
->
-  <Ionicons name={added ? 'checkmark' : 'bag-add-outline'} size={20} color={colors.bg} />
-  <Text style={styles.addBtnText}>
-    {!product.inStock ? 'Sold out' : added ? 'Added' : `Add · KES ${total.toLocaleString()}`}
-  </Text>
-</Pressable>
-        </View>
+        )}
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-
-  galleryWrap: { paddingHorizontal: 16, marginBottom: 20 },
-  slide: { width: W - 32, height: W - 32, borderRadius: 20, backgroundColor: colors.card },
-  placeholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#2a2a2a' },
-  placeholderText: { fontSize: 64, fontWeight: '700', color: '#525256' },
-  dots: {
-    position: 'absolute',
-    bottom: 12,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    gap: 6,
-    backgroundColor: 'rgba(10,10,10,0.5)',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 10,
-  },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.35)' },
-  dotActive: { backgroundColor: colors.tint, width: 16 },
-
-  body: { paddingHorizontal: 20 },
-  vendorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
-  vendor: { fontSize: 13, fontWeight: '500', color: '#8a8a8e' },
-  name: { ...t.largeTitle, fontSize: 28, lineHeight: 34, letterSpacing: -0.4 },
-  price: { fontSize: 22, fontWeight: '700', color: colors.tint, marginTop: 8 },
-
-  sectionHeader: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#8a8a8e',
-    letterSpacing: 0.8,
-    marginTop: 28,
-    marginBottom: 10,
-    marginLeft: 2,
-  },
-  description: { fontSize: 16, lineHeight: 24, color: '#a8a8ad' },
-  infoCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.card,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    padding: 14,
-  },
-  infoText: { flex: 1, fontSize: 14, lineHeight: 20, color: '#a8a8ad' },
-
-  actionWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingBottom: 16 },
-  actionBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#242424',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    padding: 10,
-    elevation: 8,
-  },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 12,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-  },
-  qty: { fontSize: 17, fontWeight: '700', color: colors.label, minWidth: 18, textAlign: 'center' },
-  addBtn: {
-    flex: 1,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: colors.tint,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  addBtnDone: { backgroundColor: '#34C759' },
-  addBtnText: { fontSize: 16, fontWeight: '700', color: colors.bg },
-  lowStock: { fontSize: 13, fontWeight: '600', color: '#FF9F0A', marginTop: 6 },
-soldOut: { fontSize: 13, fontWeight: '600', color: colors.destructive, marginTop: 6 },
-addBtnOff: { backgroundColor: '#3a3a3a' },
-
-  missing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  missingTitle: { fontSize: 17, fontWeight: '600', color: colors.label },
-  link: { fontSize: 15, fontWeight: '700', color: colors.tint },
-});

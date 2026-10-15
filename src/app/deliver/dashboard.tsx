@@ -1,16 +1,15 @@
-import { Header } from '@/components/header';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { registerForPush } from '@/lib/push';
+import { ReachAPI, ReachOrder, VendorEarnings, VendorProfile } from '@/lib/reach';
+import { AccountButton } from '@/ui/AccountButton';
+import { Banner, Button, color, EmptyState, ErrorState, haptic, kes, ListSkeleton, Pill, radius, Row, Section, Segmented, space, Text } from '@/ui';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { CourierSession, ReachAPI, ReachOrder } from '../../lib/reach';
-import { colors } from '../_theme';
+import { Alert, Linking, Platform, RefreshControl, ScrollView, View } from 'react-native';
 
 const SESSION_KEY = 'reach_courier_session';
-
-// `total` and `created_at` are optional: add them to ReachOrder + the query to show them.
-type OrderView = ReachOrder & { total?: number | string; created_at?: string };
+const DASHBOARD_URL = 'https://mcloud.co.ke/org';
 
 function timeAgo(iso?: string) {
   if (!iso) return '';
@@ -22,13 +21,34 @@ function timeAgo(iso?: string) {
   return `${Math.round(hrs / 24)} d ago`;
 }
 
+function ListingBanner({ profile }: { profile: VendorProfile }) {
+  const open = () => Linking.openURL(DASHBOARD_URL).catch(() => {});
+  switch (profile.approvalStatus) {
+    case 'approved':
+      return profile.listed ? null : (
+        <Banner tone="warning" icon="eye-off" title="Your store is hidden from shoppers" body="You switched it off. List it again from your store dashboard." action={{ label: 'Open dashboard', onPress: open }} />
+      );
+    case 'pending':
+      return <Banner tone="tint" icon="time" title="Reach is reviewing your store" body="You can set up products and keys meanwhile. Shoppers will see you once you’re approved." />;
+    case 'rejected':
+      return <Banner tone="danger" icon="alert-circle" title="Reach sent your request back" body={profile.reviewNote ?? 'Check your store details and request again.'} action={{ label: 'Fix on dashboard', onPress: open }} />;
+    case 'suspended':
+      return <Banner tone="danger" icon="pause-circle" title="Reach has paused your store" body={profile.reviewNote ?? 'Contact Reach support to find out why.'} />;
+    default:
+      return <Banner tone="neutral" icon="storefront" title="You’re not on Reach yet" body="Choose where you deliver and ask to be listed from your store dashboard." action={{ label: 'Open dashboard', onPress: open }} />;
+  }
+}
+
 export default function Dashboard() {
   const router = useRouter();
-  const [session, setSession] = useState<CourierSession | null>(null);
-  const [orders, setOrders] = useState<OrderView[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<VendorProfile | null>(null);
+  const [earnings, setEarnings] = useState<VendorEarnings | null>(null);
+  const [orders, setOrders] = useState<ReachOrder[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [tab, setTab] = useState<'todo' | 'done'>('todo');
+  const [notifyOff, setNotifyOff] = useState(false);
 
   const load = useCallback(async () => {
     const raw = await SecureStore.getItemAsync(SESSION_KEY);
@@ -36,20 +56,34 @@ export default function Dashboard() {
       router.replace('/deliver');
       return;
     }
-    const s: CourierSession = JSON.parse(raw);
-    setSession(s);
-    setOrders((await ReachAPI.getOrdersForVendor(s.vendorId)) as OrderView[]);
-  }, []);
+    try {
+      // Ask the server who we are every time: a revoked store key means we are no longer a vendor.
+      const p = await ReachAPI.getVendorProfile();
+      if (!p) {
+        await SecureStore.deleteItemAsync(SESSION_KEY);
+        Alert.alert('Access ended', 'Your store key is no longer active. Ask the store owner for a new one.');
+        router.replace('/deliver');
+        return;
+      }
+      setProfile(p);
+      const [o, e] = await Promise.all([ReachAPI.getOrdersForVendor(p.id), ReachAPI.getVendorEarnings().catch(() => null)]);
+      setOrders(o);
+      setEarnings(e);
+      setError(null);
+
+      // Keep this device's push token fresh; if notifications are off, offer to turn them on.
+      const perm = await Notifications.getPermissionsAsync().catch(() => null);
+      if (perm?.granted) registerForPush();
+      else setNotifyOff(true);
+    } catch (e: any) {
+      setError(e?.message ?? 'Could not load your store');
+    }
+  }, [router]);
 
   useFocusEffect(
     useCallback(() => {
-      let cancelled = false;
-      setLoading(true);
-      load().finally(() => !cancelled && setLoading(false));
-      return () => {
-        cancelled = true;
-      };
-    }, [load])
+      load();
+    }, [load]),
   );
 
   async function onRefresh() {
@@ -58,8 +92,8 @@ export default function Dashboard() {
     setRefreshing(false);
   }
 
-  function confirmDeliver(order: OrderView) {
-    Alert.alert('Mark as delivered?', `${order.order_number} will move to delivered.`, [
+  function confirmDeliver(order: ReachOrder) {
+    Alert.alert('Mark as delivered?', `${order.order_number} will move to delivered and your payout will be released.`, [
       { text: 'Not yet', style: 'cancel' },
       {
         text: 'Yes, delivered',
@@ -67,7 +101,11 @@ export default function Dashboard() {
           setBusyId(order.id);
           try {
             await ReachAPI.markDelivered(order.id);
+            haptic.success();
             await load();
+          } catch (e: any) {
+            haptic.error();
+            Alert.alert('Couldn’t update the order', e?.message ?? 'Try again.');
           } finally {
             setBusyId(null);
           }
@@ -76,187 +114,128 @@ export default function Dashboard() {
     ]);
   }
 
-  async function signOut() {
-    await SecureStore.deleteItemAsync(SESSION_KEY);
-    router.replace('/deliver');
+  async function enableNotifications() {
+    const ok = await registerForPush();
+    if (ok) setNotifyOff(false);
+    else Alert.alert('Notifications are off', 'Turn them on for Reach in Settings to hear about new orders.', [{ text: 'Not now', style: 'cancel' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]);
   }
 
-  // pending first, delivered after
-  const sorted = useMemo(() => {
-    const isDone = (o: OrderView) => o.fulfillment_status === 'fulfilled';
-    return [...orders].sort((a, b) => Number(isDone(a)) - Number(isDone(b)));
+  const { todo, done } = useMemo(() => {
+    const isDone = (o: ReachOrder) => o.fulfillment_status === 'fulfilled';
+    return { todo: (orders ?? []).filter((o) => !isDone(o)), done: (orders ?? []).filter(isDone) };
   }, [orders]);
-  const pendingCount = orders.filter((o) => o.fulfillment_status !== 'fulfilled').length;
-  const doneCount = orders.length - pendingCount;
+  const shown = tab === 'todo' ? todo : done;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <Header hideBackLabel />
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      <Stack.Screen options={{ title: profile?.name ?? 'My store', headerRight: () => <AccountButton /> }} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.tint} />}
+      >
+        {error && !profile ? <ErrorState message={error} onRetry={load} /> : null}
+        {!profile && !error ? <ListSkeleton rows={3} /> : null}
 
-      <FlatList
-        contentContainerStyle={styles.list}
-        data={loading ? [] : sorted}
-        keyExtractor={(o) => o.id}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} />}
-        ListHeaderComponent={
-          <View>
-            {session && (
-              <View style={styles.hero}>
-                <Text style={styles.vendorName}>{session.vendorName}</Text>
-                <Text style={styles.signedInAs}>Signed in as {session.label}</Text>
+        {profile && (
+          <>
+            <ListingBanner profile={profile} />
+            {notifyOff && <Banner tone="tint" icon="notifications" title="Hear about new orders" body="Turn on notifications so you know the moment someone orders." action={{ label: 'Turn on', onPress: enableNotifications }} />}
+
+            {profile.approvalStatus === 'approved' && profile.listed && profile.areaName ? (
+              <View style={{ marginBottom: space.lg }}>
+                <Pill tone="success" label={`Live in ${profile.areaName}`} />
               </View>
+            ) : null}
+
+            {earnings && (
+              <Section title="Payouts" footer={earnings.lastPayout ? `Last payout ${timeAgo(earnings.lastPayout.at)}${earnings.lastPayout.ref ? `, ref ${earnings.lastPayout.ref}` : ''}.` : 'Reach sends what you’re owed to your M-Pesa after you mark orders delivered.'}>
+                <Row title="To receive" subtitle="Delivered, Reach is sending it" value={kes(earnings.owed)} />
+                <Row title="Held until delivered" subtitle="Paid by shoppers, waiting on you" value={kes(earnings.held)} />
+                <Row title="Paid out" value={kes(earnings.paidOut)} last />
+              </Section>
             )}
 
-            <View style={styles.statsRow}>
-              <View style={[styles.stat, pendingCount > 0 && styles.statActive]}>
-                <Text style={[styles.statNum, pendingCount > 0 && { color: colors.tint }]}>{pendingCount}</Text>
-                <Text style={styles.statLabel}>To deliver</Text>
-              </View>
-              <View style={styles.stat}>
-                <Text style={styles.statNum}>{doneCount}</Text>
-                <Text style={styles.statLabel}>Delivered</Text>
-              </View>
-            </View>
+            <Section>
+              <Row title="Products" subtitle="Prices, stock and photos" chevron onPress={() => router.push('/deliver/products')} last={!profile.storeUrl} />
+              {profile.storeUrl ? <Row title="Visit my storefront" chevron last onPress={() => Linking.openURL(profile.storeUrl!).catch(() => {})} /> : null}
+            </Section>
 
-            <Pressable
-              onPress={() => router.push('/deliver/products')}
-              style={({ pressed }) => [styles.productsRow, pressed && { opacity: 0.7 }]}
-            >
-              <Text style={styles.productsText}>Edit my products</Text>
-              <Text style={styles.chevron}>›</Text>
-            </Pressable>
+            <Segmented
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'todo', label: `To deliver${todo.length ? ` (${todo.length})` : ''}` },
+                { value: 'done', label: `Delivered${done.length ? ` (${done.length})` : ''}` },
+              ]}
+            />
+            <View style={{ height: space.lg }} />
 
-            {loading && <ActivityIndicator style={{ marginTop: 32 }} color={colors.tint} />}
-            {!loading && orders.length > 0 && <Text style={styles.sectionHeader}>Orders</Text>}
-          </View>
-        }
-        ListEmptyComponent={
-          loading ? null : (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No orders yet</Text>
-              <Text style={styles.empty}>New orders show up here. Pull down to refresh.</Text>
-            </View>
-          )
-        }
-        renderItem={({ item }) => {
-          const delivered = item.fulfillment_status === 'fulfilled';
-          const count = item.items.reduce((n, i) => n + i.quantity, 0);
-          return (
-            <View style={[styles.card, delivered && styles.cardDone]}>
-              <View style={styles.cardTop}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.orderNumber} numberOfLines={1}>{item.order_number}</Text>
-                  <Text style={styles.meta}>
-                    {count} item{count === 1 ? '' : 's'}
-                    {item.created_at ? `  •  ${timeAgo(item.created_at)}` : ''}
-                  </Text>
-                </View>
-                <View style={[styles.pill, delivered && styles.pillDone]}>
-                  <Text style={[styles.pillText, delivered && styles.pillTextDone]}>
-                    {delivered ? 'Delivered' : 'Pending'}
-                  </Text>
-                </View>
-              </View>
+            {orders === null ? (
+              <ListSkeleton rows={2} />
+            ) : shown.length === 0 ? (
+              <EmptyState
+                icon={tab === 'todo' ? 'bag-check-outline' : 'time-outline'}
+                title={tab === 'todo' ? 'Nothing to deliver' : 'No delivered orders yet'}
+                body={tab === 'todo' ? 'New orders show up here and we’ll notify you. Pull down to refresh.' : undefined}
+              />
+            ) : (
+              shown.map((o) => {
+                const count = o.items.reduce((n, i) => n + i.quantity, 0);
+                const where = [o.deliver_to?.address, o.deliver_to?.area].filter(Boolean).join(', ');
+                return (
+                  <View key={o.id} style={{ backgroundColor: color.surface, borderRadius: radius.lg, padding: space.lg, marginBottom: space.md, opacity: tab === 'done' ? 0.8 : 1 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <View style={{ flex: 1 }}>
+                        <Text variant="headline">{o.order_number}</Text>
+                        <Text variant="footnote" tone="secondary" style={{ marginTop: 2 }}>{count} item{count === 1 ? '' : 's'} · {timeAgo(o.created_at)}</Text>
+                      </View>
+                      <Pill tone={tab === 'todo' ? 'warning' : 'success'} label={tab === 'todo' ? 'Deliver' : 'Delivered'} />
+                    </View>
 
-              <View style={styles.divider} />
+                    <View style={{ marginTop: space.md }}>
+                      {o.items.map((i, idx) => (
+                        <Text key={idx} variant="body" style={{ marginBottom: 2 }}>
+                          <Text variant="body" tone="tint">{i.quantity}× </Text>
+                          {i.title}
+                        </Text>
+                      ))}
+                    </View>
 
-              {item.items.map((i, idx) => (
-                <View key={idx} style={styles.itemRow}>
-                  <Text style={styles.itemQty}>{i.quantity}×</Text>
-                  <Text style={styles.itemTitle} numberOfLines={1}>{i.title}</Text>
-                </View>
-              ))}
+                    {tab === 'todo' && where ? (
+                      <View style={{ marginTop: space.md, paddingTop: space.md, borderTopWidth: 0.5, borderTopColor: color.separator }}>
+                        <Text variant="footnote" tone="secondary">DELIVER TO</Text>
+                        <Text variant="body" style={{ marginTop: 2 }}>{where}</Text>
+                        <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.md }}>
+                          {o.deliver_to?.phone ? <Button compact variant="secondary" icon="call" title="Call" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${o.deliver_to!.phone}`).catch(() => {})} /> : null}
+                          <Button
+                            compact
+                            variant="secondary"
+                            icon="navigate"
+                            title="Directions"
+                            style={{ flex: 1 }}
+                            onPress={() => {
+                              const q = encodeURIComponent(where);
+                              Linking.openURL(Platform.OS === 'ios' ? `http://maps.apple.com/?q=${q}` : `geo:0,0?q=${q}`).catch(() => {});
+                            }}
+                          />
+                        </View>
+                      </View>
+                    ) : null}
 
-              {item.total != null && (
-                <View style={styles.totalRow}>
-                  <Text style={styles.totalLabel}>Total</Text>
-                  <Text style={styles.totalValue}>KES {Number(item.total).toLocaleString()}</Text>
-                </View>
-              )}
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space.md }}>
+                      <Text variant="subhead" tone="secondary">You receive</Text>
+                      <Text variant="headline">{kes(o.total)}</Text>
+                    </View>
 
-              {!delivered && (
-                <Pressable
-                  disabled={busyId === item.id}
-                  style={({ pressed }) => [styles.markBtn, (pressed || busyId === item.id) && { opacity: 0.8 }]}
-                  onPress={() => confirmDeliver(item)}
-                >
-                  {busyId === item.id ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text style={styles.markBtnText}>Mark delivered</Text>
-                  )}
-                </Pressable>
-              )}
-            </View>
-          );
-        }}
-      />
-    </SafeAreaView>
+                    {tab === 'todo' ? <Button title="Mark delivered" onPress={() => confirmDeliver(o)} loading={busyId === o.id} style={{ marginTop: space.md }} /> : null}
+                  </View>
+                );
+              })
+            )}
+          </>
+        )}
+      </ScrollView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  list: { padding: 16, paddingBottom: 32 },
-
-  hero: { paddingHorizontal: 4, marginBottom: 16 },
-  vendorName: { fontSize: 26, fontWeight: '800', color: colors.label, letterSpacing: -0.3 },
-  signedInAs: { color: colors.secondaryLabel, fontSize: 14, marginTop: 2 },
-
-  statsRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },
-  stat: { flex: 1, backgroundColor: colors.card, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 16 },
-  statActive: { borderWidth: 1, borderColor: 'rgba(192,178,67,0.5)' },
-  statNum: { fontSize: 28, fontWeight: '800', color: colors.label },
-  statLabel: { fontSize: 13, color: colors.secondaryLabel, marginTop: 2 },
-
-  productsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.card,
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    marginBottom: 20,
-  },
-  productsText: { color: colors.action, fontWeight: '600', fontSize: 15 },
-  chevron: { color: colors.tint, fontSize: 22, lineHeight: 22 },
-
-  sectionHeader: { fontSize: 15, fontWeight: '700', color: colors.label, marginLeft: 4, marginBottom: 10 },
-
-  emptyBox: { alignItems: 'center', marginTop: 24, paddingHorizontal: 24 },
-  emptyTitle: { fontSize: 17, fontWeight: '700', color: colors.label, marginBottom: 4 },
-  empty: { textAlign: 'center', color: colors.secondaryLabel },
-
-  card: { backgroundColor: colors.card, borderRadius: 16, padding: 16, marginBottom: 12 },
-  cardDone: { opacity: 0.65 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  orderNumber: { fontWeight: '700', color: colors.label, fontSize: 15 },
-  meta: { color: colors.secondaryLabel, fontSize: 13, marginTop: 2 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginVertical: 12 },
-
-  itemRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
-  itemQty: { width: 32, color: colors.tint, fontWeight: '700', fontSize: 14 },
-  itemTitle: { flex: 1, color: colors.label, fontSize: 15 },
-
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-  totalLabel: { color: colors.secondaryLabel, fontSize: 14 },
-  totalValue: { color: colors.label, fontWeight: '700', fontSize: 15 },
-
-  pill: { backgroundColor: 'rgba(192,178,67,0.16)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  pillDone: { backgroundColor: colors.separator },
-  pillText: { fontSize: 12, fontWeight: '600', color: colors.tint },
-  pillTextDone: { color: colors.secondaryLabel },
-
-  markBtn: {
-    backgroundColor: colors.tint,
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginTop: 14,
-  },
-  markBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-
-  signOutBtn: { padding: 20 },
-  signOut: { color: colors.secondaryLabel, textAlign: 'center' },
-});

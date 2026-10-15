@@ -1,215 +1,130 @@
-import { fetchRole, routeForRole } from '@/lib/role';
+import { signOut } from '@/lib/auth';
+import { fetchMe, Me, ROLE_ROUTE_KEYS } from '@/lib/role';
+import { Banner, Button, color, haptic, Row, Section, space, Text } from '@/ui';
 import { Image as ExpoImage } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Animated,
-  Easing,
-  ImageSourcePropType,
-  Pressable,
-  StyleSheet,
-  Text,
-  View
-} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, type } from './_theme';
 
-// swap this per variation later
-const BACKGROUND: ImageSourcePropType = require('@/assets/images/hero-bg-2.jpg');
+const BACKGROUND = require('@/assets/images/hero-bg-2.jpg');
 
 export default function RolePicker() {
   const router = useRouter();
-  const [status, setStatus] = useState<'checking' | 'ready' | 'error'>('checking');
+  const { switch: switching } = useLocalSearchParams<{ switch?: string }>();
+  const [me, setMe] = useState<Me | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const headAnim = useRef(new Animated.Value(0)).current;
-  const buyAnim = useRef(new Animated.Value(0)).current;
-  const deliverAnim = useRef(new Animated.Value(0)).current;
-
-  const check = useCallback(async () => {
-    setStatus('checking');
+  const load = useCallback(async () => {
+    setFailed(false);
     try {
-      const role = await fetchRole();
-      if (role) {
-        router.replace(routeForRole(role) as any);
+      const next = await fetchMe();
+      // Someone with a role and no admin rights has nothing to choose: go straight in.
+      if (next.role && !next.isAdmin && !switching) {
+        await SecureStore.setItemAsync('reach_role', next.role);
+        router.replace(ROLE_ROUTE_KEYS[next.role] as never);
         return;
       }
-      setStatus('ready'); // no role yet, show the picker
+      setMe(next);
     } catch (e) {
       if (e instanceof Error && e.message === 'unauthenticated') {
-        router.replace('/'); // landing route
+        router.replace('/');
         return;
       }
-      setStatus('error'); // network or server hiccup, never show the picker
+      setFailed(true); // network or server hiccup: never show the picker on a guess
     }
-  }, [router]);
+  }, [router, switching]);
 
   useEffect(() => {
-    check();
-  }, [check]);
+    load();
+  }, [load]);
 
-  // only animate once we know the picker is actually needed
-  useEffect(() => {
-    if (status !== 'ready') return;
-    const run = (v: Animated.Value, delay: number) =>
-      Animated.timing(v, {
-        toValue: 1,
-        duration: 500,
-        delay,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      });
-    Animated.parallel([run(headAnim, 0), run(buyAnim, 150), run(deliverAnim, 300)]).start();
-  }, [status]);
-
-  const rise = (v: Animated.Value) => ({
-    opacity: v,
-    transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }],
-  });
-
-  if (status !== 'ready') {
-    return (
-      <View style={styles.screen}>
-        <ExpoImage source={BACKGROUND} contentFit="cover" style={StyleSheet.absoluteFill} />
-        <SafeAreaView style={[styles.content, { alignItems: 'center' }]}>
-          {status === 'checking' ? (
-            <ActivityIndicator size="large" color={colors.tint} />
-          ) : (
-            <>
-              <Text style={styles.subtitle}>Couldn't load your account.</Text>
-              <Pressable onPress={check} style={{ marginTop: 16 }}>
-                <Text style={{ color: colors.tint, fontWeight: '700', fontSize: 17 }}>Try again</Text>
-              </Pressable>
-            </>
-          )}
-        </SafeAreaView>
-      </View>
-    );
+  async function go(role: string, path: string) {
+    haptic.tap();
+    await SecureStore.setItemAsync('reach_role', role);
+    router.replace(path as never);
   }
 
+  async function onSignOut() {
+    await signOut();
+    router.replace('/');
+  }
+
+  const body = !me ? (
+    <View style={styles.center}>
+      {failed ? (
+        <>
+          <Text variant="title2" style={{ textAlign: 'center' }}>Couldn’t load your account</Text>
+          <Button title="Try again" onPress={load} variant="secondary" compact style={{ marginTop: space.lg }} />
+          <Button title="Sign out" onPress={onSignOut} variant="plain" compact style={{ marginTop: space.sm }} />
+        </>
+      ) : (
+        <ActivityIndicator size="large" color={color.tint} />
+      )}
+    </View>
+  ) : (
+    <ScrollView contentContainerStyle={styles.scroll}>
+      <Text variant="largeTitle">{me.role ? 'Where to?' : 'You made it!'}</Text>
+      <Text variant="body" tone="secondary" style={{ marginTop: space.xs, marginBottom: space.xl }}>
+        {me.role ? 'Pick a view.' : 'Pick one. Your choice is tied to your account.'}
+      </Text>
+
+      {!me.role && (
+        <Section footer="You can’t shop and sell from the same account. To do both, use two accounts.">
+          <Row
+            title="I’m shopping"
+            subtitle="Browse what’s available near you and get it delivered"
+            left={<Text variant="title2">🛍️</Text>}
+            chevron
+            onPress={() => router.replace('/onboarding/buyer')}
+          />
+          <Row
+            title="I’m selling"
+            subtitle="Enter your store’s key to manage orders and stock"
+            left={<Text variant="title2">🏪</Text>}
+            chevron
+            last
+            onPress={() => router.replace('/deliver')}
+          />
+        </Section>
+      )}
+
+      {me.role === 'rch-customer' && (
+        <Section>
+          <Row title="Shop" subtitle="Browse and order" left={<Text variant="title2">🛍️</Text>} chevron last onPress={() => go('rch-customer', '/buy')} />
+        </Section>
+      )}
+      {me.role === 'rch-vendor' && (
+        <Section>
+          <Row title="My store" subtitle="Orders, products and payouts" left={<Text variant="title2">🏪</Text>} chevron last onPress={() => go('rch-vendor', '/deliver/dashboard')} />
+        </Section>
+      )}
+
+      {me.isAdmin && (
+        <>
+          <Banner tone="tint" icon="shield-checkmark" title="You’re a Reach admin" body="Review stores, manage areas and see what Reach has earned." />
+          <Section>
+            <Row title="Reach admin" subtitle="Reviews, areas and money" left={<Text variant="title2">🛡️</Text>} chevron last onPress={() => go('admin', '/admin')} />
+          </Section>
+        </>
+      )}
+
+      <Button title="Sign out" onPress={onSignOut} variant="plain" />
+    </ScrollView>
+  );
+
   return (
-    <View style={styles.screen}>
-      <ExpoImage source={BACKGROUND} contentFit="cover" style={StyleSheet.absoluteFill} />
-
-      <SafeAreaView style={styles.content} edges={['top', 'bottom']}>
-        <Animated.View style={[styles.header, rise(headAnim)]}>
-          <Text style={styles.title}>
-            You
-            <Text style={styles.titleAccent}> made it!</Text>
-          </Text>
-          <Text style={styles.subtitle}>Pick one. Your choice is tied to your account</Text>
-        </Animated.View>
-
-        <View style={styles.choices}>
-          <Animated.View style={rise(buyAnim)}>
-            <Pressable
-              style={({ pressed }) => [styles.roleCard, pressed && styles.rolePressed]}
-              onPress={() => router.replace('/onboarding/buyer')}
-            >
-              <View style={[styles.roleIcon, { backgroundColor: colors.muted }]}>
-                <Text style={styles.roleIconText}>🛍️</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.roleTitle}>I'm shopping</Text>
-                <Text style={styles.roleSub}>
-                  Browse what's available right now and get it delivered
-                </Text>
-              </View>
-              <Text style={styles.chevron}>›</Text>
-            </Pressable>
-          </Animated.View>
-
-          <Animated.View style={rise(deliverAnim)}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.roleCard,
-                styles.roleCardAccent,
-                pressed && styles.rolePressed,
-              ]}
-              onPress={() => router.replace('/deliver')}
-            >
-              <View style={[styles.roleIcon, { backgroundColor: colors.tint }]}>
-                <Text style={styles.roleIconText}>🚴</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.roleTitle}>I'm selling</Text>
-                <Text style={styles.roleSub}>
-                  Get listed on the marketplace. Enter your store's key to manage it
-                </Text>
-              </View>
-              <Text style={[styles.chevron, { color: colors.tint }]}>›</Text>
-            </Pressable>
-          </Animated.View>
-        </View>
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      <ExpoImage source={BACKGROUND} contentFit="cover" style={[StyleSheet.absoluteFill, { opacity: 0.35 }]} />
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+        {body}
       </SafeAreaView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
-
-  // stacked layers fake a vertical gradient (no expo-linear-gradient)
- // three flex bands = smoother steps, no overlap, no gap
-scrimWrap: {
-  ...StyleSheet.absoluteFill,
-},
-
-  content: {
-    flex: 1,
-    paddingHorizontal: 20,
-    justifyContent: 'center',
-  },
-
-  header: { marginBottom: 40 },
-  accent: {
-    width: 44,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.tint,
-    marginBottom: 20,
-  },
-  title: {
-    ...type.largeTitle,
-    fontSize: 40,
-    lineHeight: 46,
-    letterSpacing: -0.5,
-  },
-  titleAccent: { color: colors.tint },
-  subtitle: {
-    ...type.body,
-    color: '#a8a8ad',
-    marginTop: 12,
-  },
-
-  choices: { gap: 14 },
-  roleCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    // slightly translucent so the photo hints through
-    backgroundColor: 'rgba(42,42,42,0.88)',
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
-  roleCardAccent: {
-    borderColor: 'rgba(192,178,67,0.4)',
-  },
-  rolePressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
-  roleIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  roleIconText: { fontSize: 24 },
-  roleTitle: { fontSize: 18, fontWeight: '700', color: colors.label, marginBottom: 4 },
-  roleSub: { fontSize: 13, color: '#a8a8ad', lineHeight: 18 },
-  chevron: { fontSize: 26, color: '#8a8a8e', marginLeft: 8 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  scroll: { padding: space.lg, paddingTop: space.xxl },
 });

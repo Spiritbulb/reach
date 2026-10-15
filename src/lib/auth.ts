@@ -119,3 +119,11 @@ export async function getValidAccessToken(): Promise<string | null> {
   await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(fresh));
   return fresh.accessToken;
 }
+
+/** Everything this device remembers about who is signed in. The access token is short-lived and the
+ * refresh token is dropped with it, so after this nothing here can call the API again. */
+export async function signOut(): Promise<void> {
+  await Promise.all(
+    [SESSION_KEY, 'reach_role', 'reach_courier_session'].map((k) => SecureStore.deleteItemAsync(k).catch(() => {})),
+  );
+}

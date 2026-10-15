@@ -1,279 +1,192 @@
+import { prepareProductPhoto } from '@/lib/image';
+import { ReachAPI, VendorProduct } from '@/lib/reach';
+import { uploadProductPhoto } from '@/lib/upload';
+import { Banner, Button, color, ErrorState, Field, haptic, ListSkeleton, radius, Row, Section, space, Text } from '@/ui';
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState } from 'react';
-import {
-    ActivityIndicator,
-    Image,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Switch,
-    Text,
-    TextInput,
-    View
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { CourierSession, ReachAPI, VendorProduct } from '../../../lib/reach';
-import { uploadProductImage } from '../../../lib/upload';
-import { colors } from '../../_theme';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 
-const SESSION_KEY = 'reach_courier_session';
+const MAX_PHOTOS = 6;
 
 export default function EditProduct() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [session, setSession] = useState<CourierSession | null>(null);
   const [product, setProduct] = useState<VendorProduct | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [price, setPrice] = useState('');
   const [trackInventory, setTrackInventory] = useState(true);
-const [inventoryQuantity, setInventoryQuantity] = useState('0');
+  const [quantity, setQuantity] = useState('0');
   const [description, setDescription] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
-      const raw = await SecureStore.getItemAsync(SESSION_KEY);
-      if (!raw) {
-        router.replace('/deliver');
-        return;
-      }
-      const s: CourierSession = JSON.parse(raw);
-      setSession(s);
       try {
-        const list = await ReachAPI.getProductsForVendor(s.vendorId);
+        const list = await ReachAPI.getProductsForVendor();
         const found = list.find((p) => p.id === id);
         if (!found) {
-          setError("This product isn't linked to your store.");
+          setLoadError('This product isn’t part of your store.');
           return;
         }
         setProduct(found);
         setPrice(String(found.price));
         setTrackInventory(found.trackInventory);
-setInventoryQuantity(String(found.inventoryQuantity));
+        setQuantity(String(found.inventoryQuantity));
         setDescription(found.description ?? '');
         setImages(found.images);
       } catch (e: any) {
-        setError(e.message);
-      } finally {
-        setLoading(false);
+        setLoadError(e?.message ?? 'Could not load this product');
       }
     })();
   }, [id]);
 
-  async function pickImage() {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  async function addPhoto(source: 'camera' | 'library') {
+    if (!product) return;
+    setError(null);
+    const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      setError('Photo library access is needed to change the picture.');
+      Alert.alert(source === 'camera' ? 'Camera is off' : 'Photos are off', 'Turn it on for Reach in Settings to add pictures.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ]);
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-  mediaTypes: ['images'],
-  quality: 0.8,
-  allowsEditing: true,
-  aspect: [1, 1],
-});
-    if (result.canceled || !session || !product) return;
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.9, allowsEditing: true, aspect: [1, 1] };
+    const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+    if (result.canceled || !result.assets?.[0]) return;
 
-    const asset = result.assets[0];
     setUploading(true);
-    setError(null);
     try {
-      const fileName = asset.fileName ?? `photo-${Date.now()}.jpg`;
-      const url = await uploadProductImage({
-        vendorId: session.vendorId,
-        productId: product.id,
-        localUri: asset.uri,
-        fileName,
-        mimeType: asset.mimeType,
-      });
-      setImages([url]); // one photo is enough for a light edit; append instead if you want a gallery
+      const prepared = await prepareProductPhoto(result.assets[0].uri);
+      const url = await uploadProductPhoto({ productId: product.id, localUri: prepared.uri, mimeType: prepared.mimeType });
+      setImages((cur) => [...cur, url]);
+      haptic.success();
     } catch (e: any) {
-      setError(e.message ?? 'Photo upload failed');
+      haptic.error();
+      setError(e?.message ?? 'The photo didn’t upload. Try again.');
     } finally {
       setUploading(false);
     }
   }
 
-  async function save() {
-  if (!session || !product) return;
-  const parsedPrice = Number(price);
-  const parsedQty = Number(inventoryQuantity);
-  if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
-    setError('Enter a valid price.');
-    return;
-  }
-  if (trackInventory && (!Number.isFinite(parsedQty) || parsedQty < 0)) {
-    setError('Enter a valid stock count.');
-    return;
-  }
-  setError(null);
-  setSaving(true);
-  try {
-    await ReachAPI.updateVendorProduct(session.vendorId, product.id, {
-      price: parsedPrice,
-      description,
-      trackInventory,
-      inventoryQuantity: trackInventory ? parsedQty : 0,
-      images,
-    });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
-  } catch (e: any) {
-    setError(e.message ?? 'Could not save changes');
-  } finally {
-    setSaving(false);
-  }
-}
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-        <ActivityIndicator style={{ marginTop: 60 }} color={colors.tint} />
-      </SafeAreaView>
-    );
+  function photoMenu() {
+    if (images.length >= MAX_PHOTOS) {
+      Alert.alert('That’s plenty', `A product can have up to ${MAX_PHOTOS} photos. Remove one to add another.`);
+      return;
+    }
+    Alert.alert('Add a photo', undefined, [
+      { text: 'Take photo', onPress: () => addPhoto('camera') },
+      { text: 'Choose from library', onPress: () => addPhoto('library') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   }
 
-  if (!product) {
-    return (
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-        <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} hitSlop={8}>
-            <Text style={styles.back}>‹ Back</Text>
-          </Pressable>
-        </View>
-        <Text style={styles.empty}>{error ?? "Couldn't load this product."}</Text>
-      </SafeAreaView>
-    );
+  async function save() {
+    if (!product) return;
+    const parsedPrice = Number(price);
+    const parsedQty = Number(quantity);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) return setError('Enter a valid price.');
+    if (trackInventory && (!Number.isInteger(parsedQty) || parsedQty < 0)) return setError('Enter the stock as a whole number.');
+    setError(null);
+    setSaving(true);
+    try {
+      await ReachAPI.updateVendorProduct(undefined, product.id, {
+        price: parsedPrice,
+        description,
+        trackInventory,
+        inventoryQuantity: trackInventory ? parsedQty : 0,
+        images,
+      });
+      haptic.success();
+      router.back();
+    } catch (e: any) {
+      haptic.error();
+      setError(e?.message ?? 'Could not save changes');
+    } finally {
+      setSaving(false);
+    }
   }
+
+  if (loadError) return <ErrorState message={loadError} />;
+  if (!product) return <ListSkeleton rows={4} />;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} hitSlop={8}>
-            <Text style={styles.back}>‹ Back</Text>
-          </Pressable>
-          <Text style={styles.brand} numberOfLines={1}>{product.name}</Text>
-          <View style={{ width: 44 }} />
-        </View>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 140 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+        <Text variant="title1">{product.name}</Text>
+        {!product.isActive ? <Banner tone="warning" icon="eye-off" title="Hidden from shoppers" body="Turn it back on from your store dashboard." /> : <View style={{ height: space.lg }} />}
 
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-          <Pressable onPress={pickImage} style={styles.photoWrap} disabled={uploading}>
-            {images[0] ? (
-              <Image source={{ uri: images[0] }} style={styles.photo} resizeMode="cover" />
-            ) : (
-              <View style={styles.photoPlaceholder}>
-                <Text style={styles.photoPlaceholderText}>Add a photo</Text>
-              </View>
-            )}
-            {uploading && (
-              <View style={styles.photoOverlay}>
-                <ActivityIndicator color="#fff" />
-              </View>
-            )}
-            <View style={styles.photoBadge}>
-              <Text style={styles.photoBadgeText}>{images[0] ? 'Change photo' : 'Add photo'}</Text>
+        <Text variant="footnote" tone="secondary" style={{ marginBottom: space.sm, marginLeft: space.xs }}>PHOTOS</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: space.xl }} contentContainerStyle={{ gap: space.md }}>
+          {images.map((uri, i) => (
+            <View key={uri} style={{ width: 104, height: 104 }}>
+              <Image source={{ uri }} style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: color.surfaceRaised }} contentFit="cover" accessibilityLabel={`Photo ${i + 1}`} />
+              {i === 0 ? (
+                <View style={{ position: 'absolute', left: 6, bottom: 6, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 }}>
+                  <Text variant="caption">Cover</Text>
+                </View>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove photo ${i + 1}`}
+                hitSlop={8}
+                onPress={() => {
+                  haptic.select();
+                  setImages((cur) => cur.filter((u) => u !== uri));
+                }}
+                style={{ position: 'absolute', top: -6, right: -6 }}
+              >
+                <Ionicons name="close-circle" size={26} color={color.label} style={{ backgroundColor: color.bg, borderRadius: 13 }} />
+              </Pressable>
             </View>
-          </Pressable>
-
-          <Text style={styles.sectionHeader}>PRICE (KES)</Text>
-          <View style={styles.inputCard}>
-            <TextInput
-              style={styles.input}
-              keyboardType="numeric"
-              value={price}
-              onChangeText={setPrice}
-              placeholder="0"
-              placeholderTextColor={colors.tertiaryLabel}
-            />
-          </View>
-
-          <View style={styles.toggleRow}>
-  <Text style={styles.toggleLabel}>Track stock for this item</Text>
-  <Switch
-    value={trackInventory}
-    onValueChange={setTrackInventory}
-    trackColor={{ false: colors.tertiaryLabel, true: colors.tint }}
-    thumbColor="#fff"
-  />
-</View>
-
-{trackInventory && (
-  <>
-    <Text style={styles.sectionHeader}>STOCK ON HAND</Text>
-    <View style={styles.inputCard}>
-      <TextInput
-        style={styles.input}
-        keyboardType="numeric"
-        value={inventoryQuantity}
-        onChangeText={setInventoryQuantity}
-        placeholder="0"
-        placeholderTextColor={colors.tertiaryLabel}
-      />
-    </View>
-  </>
-)}
-
-          <Text style={styles.sectionHeader}>DESCRIPTION</Text>
-          <View style={styles.inputCard}>
-            <TextInput
-              style={[styles.input, styles.multiline]}
-              value={description}
-              onChangeText={setDescription}
-              placeholder="What should buyers know about this item?"
-              placeholderTextColor={colors.tertiaryLabel}
-              multiline
-              numberOfLines={4}
-            />
-          </View>
-
-          {error && <Text style={styles.fieldError}>{error}</Text>}
-
+          ))}
           <Pressable
-            style={({ pressed }) => [styles.primaryBtn, (saving || pressed) && { opacity: 0.8 }]}
-            onPress={save}
-            disabled={saving || uploading}
+            accessibilityRole="button"
+            accessibilityLabel="Add a photo"
+            onPress={photoMenu}
+            disabled={uploading}
+            style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color.separator, borderStyle: 'dashed' }}
           >
-            {saving ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.primaryBtnText}>{saved ? 'Saved ✓' : 'Save changes'}</Text>
+            {uploading ? <ActivityIndicator color={color.tint} /> : (
+              <>
+                <Ionicons name="camera" size={26} color={color.tint} />
+                <Text variant="caption" tone="secondary" style={{ marginTop: 4 }}>Add photo</Text>
+              </>
             )}
           </Pressable>
         </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+
+        <Field label="Price (KES)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" hint="This is what you receive for each one. Reach adds its fee on top for shoppers." />
+
+        <Section>
+          <Row
+            title="Track stock"
+            subtitle="Stop selling when it runs out"
+            last={!trackInventory}
+            right={<Switch value={trackInventory} onValueChange={(v) => { haptic.select(); setTrackInventory(v); }} trackColor={{ true: color.tint }} />}
+          />
+          {trackInventory ? (
+            <View style={{ padding: space.lg, paddingBottom: 0 }}>
+              <Field label="In stock" value={quantity} onChangeText={setQuantity} keyboardType="number-pad" />
+            </View>
+          ) : null}
+        </Section>
+
+        <Field label="Description" value={description} onChangeText={setDescription} multiline numberOfLines={4} textAlignVertical="top" style={{ minHeight: 110, paddingTop: space.md }} />
+
+        {error ? <Text variant="footnote" tone="danger" style={{ marginBottom: space.md }}>{error}</Text> : null}
+      </ScrollView>
+
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.lg, paddingBottom: space.xl, backgroundColor: color.bg, borderTopWidth: 0.5, borderTopColor: color.separator }}>
+        <Button title="Save changes" onPress={save} loading={saving} disabled={uploading} />
+      </View>
+    </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16 },
-  back: { color: colors.label, fontSize: 15 },
-  brand: { fontSize: 17, fontWeight: '700', color: colors.label, flex: 1, textAlign: 'center', marginHorizontal: 8 },
-  empty: { textAlign: 'center', color: colors.secondaryLabel, marginTop: 40, paddingHorizontal: 24 },
-  photoWrap: { width: 140, height: 140, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.card, alignSelf: 'center', marginBottom: 24 },
-  photo: { width: '100%', height: '100%' },
-  photoPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  photoPlaceholderText: { color: colors.secondaryLabel, fontSize: 13 },
-  photoOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
-  photoBadge: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.55)', paddingVertical: 6, alignItems: 'center' },
-  photoBadgeText: { color: '#fff', fontSize: 12, fontWeight: '600' },
-  sectionHeader: { fontSize: 13, fontWeight: '400', color: colors.secondaryLabel, letterSpacing: 0.2, marginLeft: 4, marginBottom: 6, marginTop: 4 },
-  inputCard: { backgroundColor: colors.card, borderRadius: 12, overflow: 'hidden', marginBottom: 16 },
-  input: { fontSize: 17, color: colors.label, paddingHorizontal: 14, paddingVertical: 12 },
-  multiline: { minHeight: 90, textAlignVertical: 'top' },
-  fieldError: { color: colors.destructive, fontSize: 13, marginBottom: 12, marginLeft: 4 },
-  primaryBtn: { backgroundColor: colors.tint, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 8 },
-  primaryBtnText: { fontSize: 17, fontWeight: '600', color: '#fff' },
-  toggleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.card, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 16 },
-toggleLabel: { fontSize: 15, color: colors.label },
-});

@@ -1,38 +1,29 @@
+import { ReachAPI, VendorProduct } from '@/lib/reach';
+import { color, EmptyState, ErrorState, kes, ListSkeleton, Pill, radius, space, Text } from '@/ui';
+import { ProductImage } from '@/ui/ProductImage';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { CourierSession, ReachAPI, VendorProduct } from '../../../lib/reach';
-import { colors, type as t } from '../../_theme';
-
-const SESSION_KEY = 'reach_courier_session';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
 export default function VendorProducts() {
   const router = useRouter();
-  const [products, setProducts] = useState<VendorProduct[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<VendorProduct[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    const raw = await SecureStore.getItemAsync(SESSION_KEY);
-    if (!raw) {
-      router.replace('/deliver');
-      return;
+    try {
+      setProducts(await ReachAPI.getProductsForVendor());
+      setError(null);
+    } catch (e: any) {
+      setError(e?.message ?? 'Could not load products');
     }
-    const s: CourierSession = JSON.parse(raw);
-    setProducts(await ReachAPI.getProductsForVendor(s.vendorId));
   }, []);
 
   useFocusEffect(
     useCallback(() => {
-      let cancelled = false;
-      setLoading(true);
-      load().finally(() => !cancelled && setLoading(false));
-      return () => {
-        cancelled = true;
-      };
-    }, [load])
+      load();
+    }, [load]),
   );
 
   async function onRefresh() {
@@ -41,73 +32,42 @@ export default function VendorProducts() {
     setRefreshing(false);
   }
 
+  if (error && !products) return <ErrorState message={error} onRetry={load} />;
+  if (!products) return <ListSkeleton rows={6} />;
+
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.push('/deliver/dashboard')} hitSlop={8}>
-          <Text style={styles.back}>‹ Back</Text>
-        </Pressable>
-        <Text style={styles.brand}>Products</Text>
-        <View style={{ width: 44 }} />
-      </View>
-
-      {loading && <ActivityIndicator style={{ marginTop: 40 }} color={colors.tint} />}
-
-      {!loading && (
-        <FlatList
-          contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
-          data={products}
-          keyExtractor={(p) => p.id}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} />}
-          ListEmptyComponent={<Text style={styles.empty}>No products linked to your store yet.</Text>}
-          renderItem={({ item }) => (
-            <Pressable
-              style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
-              onPress={() => router.push({
-  pathname: "/deliver/products/[id]",
-  params: {
-    id: item.id,
-  },
-})}
-            >
-              <View style={styles.thumb}>
-                {item.images[0] ? (
-                  <Image source={{ uri: item.images[0] }} style={styles.thumbImage} resizeMode="cover" />
-                ) : (
-                  <View style={styles.thumbPlaceholder}>
-                    <Text style={styles.thumbPlaceholderText}>{item.name.charAt(0).toUpperCase()}</Text>
-                  </View>
-                )}
+    <FlatList
+      style={{ backgroundColor: color.bg }}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}
+      data={products}
+      keyExtractor={(p) => p.id}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.tint} />}
+      ListEmptyComponent={<EmptyState icon="cube-outline" title="No products yet" body="Add products from your store dashboard on the web, then edit prices, stock and photos here." />}
+      ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
+      renderItem={({ item }) => {
+        const low = item.trackInventory && item.inventoryQuantity <= 3;
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name}, ${kes(item.price)}`}
+            onPress={() => router.push({ pathname: '/deliver/products/[id]', params: { id: item.id } })}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', padding: space.md, borderRadius: radius.lg, backgroundColor: pressed ? color.surfaceRaised : color.surface })}
+          >
+            <ProductImage uri={item.images[0]} name={item.name} size={60} />
+            <View style={{ flex: 1, marginLeft: space.md }}>
+              <Text variant="headline" numberOfLines={1}>{item.name}</Text>
+              <Text variant="subhead" tone="secondary" style={{ marginTop: 2 }}>
+                {kes(item.price)} · {item.trackInventory ? `${item.inventoryQuantity} in stock` : 'Stock not tracked'}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: space.xs, marginTop: space.xs }}>
+                {!item.isActive ? <Pill label="Hidden" /> : null}
+                {low ? <Pill tone={item.inventoryQuantity === 0 ? 'danger' : 'warning'} label={item.inventoryQuantity === 0 ? 'Out of stock' : 'Low stock'} /> : null}
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
-                <Text style={styles.productPrice}>KES {item.price.toLocaleString()}</Text>
-<Text style={styles.stock}>
-  {item.trackInventory ? `${item.inventoryQuantity} in stock` : 'Stock not tracked'}
-</Text>
-              </View>
-              <Text style={styles.chevron}>›</Text>
-            </Pressable>
-          )}
-        />
-      )}
-    </SafeAreaView>
+            </View>
+          </Pressable>
+        );
+      }}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16 },
-  back: { color: colors.label, fontSize: 15 },
-  brand: { ...t.display, fontSize: 17, color: colors.label },
-  empty: { textAlign: 'center', color: colors.secondaryLabel, marginTop: 40 },
-  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 12, padding: 12, marginBottom: 12 },
-  thumb: { width: 52, height: 52, borderRadius: 10, overflow: 'hidden', marginRight: 12, backgroundColor: colors.tertiaryLabel },
-  thumbImage: { width: '100%', height: '100%' },
-  thumbPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  thumbPlaceholderText: { fontSize: 18, fontWeight: '600', color: colors.secondaryLabel },
-  productName: { fontSize: 15, fontWeight: '600', color: colors.label },
-  productPrice: { fontSize: 13, color: colors.secondaryLabel, marginTop: 2 },
-  stock: { fontSize: 12, color: colors.secondaryLabel, marginTop: 2 },
-  chevron: { fontSize: 20, color: colors.tertiaryLabel, marginLeft: 8 },
-});

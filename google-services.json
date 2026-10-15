@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "728997839502",
+    "project_id": "reach-10c78",
+    "storage_bucket": "reach-10c78.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:728997839502:android:e5b9bbe5878cf2cb54ffdf",
+        "android_client_info": {
+          "package_name": "app.spiritb.reach"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDuTp6aBN2icoV4iiW851gLYJ4YNV0xluc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

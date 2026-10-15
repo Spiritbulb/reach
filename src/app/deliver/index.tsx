@@ -1,237 +1,107 @@
-import { Header } from '@/components/header';
+import { ReachAPI, CourierSession } from '@/lib/reach';
+import { extractStoreKey } from '@/lib/storeKey';
+import { Button, color, Field, haptic, space, Text } from '@/ui';
+import { KeyScanner } from '@/ui/KeyScanner';
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
-import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Animated,
-  Easing,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ReachAPI } from '../../lib/reach';
-import { colors, type as t } from '../_theme';
+import { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 
 const SESSION_KEY = 'reach_courier_session';
 
-export default function DeliverGate() {
+export default function StoreKeyGate() {
   const router = useRouter();
   const [key, setKey] = useState('');
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [reveal, setReveal] = useState(false);
-
-  const headAnim = useRef(new Animated.Value(0)).current;
-  const formAnim = useRef(new Animated.Value(0)).current;
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     SecureStore.getItemAsync(SESSION_KEY).then((raw) => {
       if (raw) router.replace('/deliver/dashboard');
     });
+  }, [router]);
 
-    const run = (v: Animated.Value, delay: number) =>
-      Animated.timing(v, {
-        toValue: 1,
-        duration: 500,
-        delay,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      });
-    Animated.parallel([run(headAnim, 0), run(formAnim, 150)]).start();
-  }, []);
-
-  const rise = (v: Animated.Value) => ({
-    opacity: v,
-    transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }],
-  });
-
-  async function submit() {
+  async function join(candidate: string) {
+    const k = extractStoreKey(candidate) ?? candidate.trim().toUpperCase();
+    if (!k) return;
     setChecking(true);
-    setError(false);
+    setError(null);
     try {
-      const session = await ReachAPI.verifyCourierKey(key.trim());
-      if (!session) {
-        setError(true);
-        return;
-      }
+      // Joining records this account as the store's vendor; revoking the key later ends it.
+      const vendor = await ReachAPI.joinStore(k);
+      const session: CourierSession = { vendorId: vendor.id, vendorName: vendor.name, label: vendor.name };
       await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
       await SecureStore.setItemAsync('reach_role', 'rch-vendor');
+      haptic.success();
       router.replace('/deliver/dashboard');
+    } catch (e) {
+      haptic.error();
+      setError(e instanceof Error ? e.message : 'Could not check that key. Try again.');
     } finally {
       setChecking(false);
     }
   }
 
-  const canSubmit = key.trim().length > 0 && !checking;
+  async function paste() {
+    const text = await Clipboard.getStringAsync().catch(() => '');
+    const found = extractStoreKey(text);
+    if (found) {
+      setKey(found);
+      setError(null);
+      haptic.select();
+    } else {
+      setError('There’s no store key on your clipboard. Copy it from your store’s Reach page first.');
+    }
+  }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      {/* soft gold glow, same as role picker */}
-      <View style={styles.glowOuter} pointerEvents="none" />
-      <View style={styles.glowInner} pointerEvents="none" />
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={{ padding: space.lg }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+        <Text variant="largeTitle">Open your store</Text>
+        <Text variant="body" tone="secondary" style={{ marginTop: space.xs, marginBottom: space.xl }}>
+          Enter the store key from your store’s Reach page, or scan its QR code.
+        </Text>
 
-      <Header hideBackLabel />
+        <Button title="Scan QR code" icon="qr-code" onPress={() => setScanning(true)} variant="secondary" style={{ marginBottom: space.xl }} />
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <View style={styles.center}>
-          <Animated.View style={[styles.header, rise(headAnim)]}>
-            <Text style={styles.title}>
-              Get
-              <Text style={styles.titleAccent}> access</Text>
-            </Text>
-            <Text style={styles.subtitle}>Enter the key given to you for your store.</Text>
-          </Animated.View>
+        <Field
+          label="Store key"
+          value={key}
+          onChangeText={(v) => {
+            setKey(v.toUpperCase());
+            if (error) setError(null);
+          }}
+          placeholder="RCH-XXXX-XXXX-XXXX"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          autoComplete="off"
+          spellCheck={false}
+          returnKeyType="go"
+          onSubmitEditing={() => join(key)}
+          style={{ fontVariant: ['tabular-nums'], letterSpacing: 1 }}
+          error={error}
+        />
 
-          <Animated.View style={rise(formAnim)}>
-            <Text style={styles.sectionHeader}>STORE KEY</Text>
-            <View
-              style={[
-                styles.inputCard,
-                focused && styles.inputFocused,
-                error && styles.inputError,
-              ]}
-            >
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. munch-hub-a1234"
-                placeholderTextColor="#6b6a6a"
-                secureTextEntry={!reveal}
-                autoCapitalize="none"
-                autoCorrect={false}
-                value={key}
-                onChangeText={(v) => {
-                  setKey(v);
-                  if (error) setError(false);
-                }}
-                onFocus={() => setFocused(true)}
-                onBlur={() => setFocused(false)}
-                onSubmitEditing={canSubmit ? submit : undefined}
-                returnKeyType="go"
-                selectionColor={colors.tint}
-              />
-              <Pressable onPress={() => setReveal((r) => !r)} hitSlop={10}>
-                <Text style={styles.reveal}>{reveal ? 'Hide' : 'Show'}</Text>
-              </Pressable>
-            </View>
-
-            {error && (
-              <Text style={styles.fieldError}>
-                That key isn't recognised, or has been revoked.
-              </Text>
-            )}
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                !canSubmit && styles.primaryBtnDisabled,
-                pressed && canSubmit && { opacity: 0.8, transform: [{ scale: 0.985 }] },
-              ]}
-              disabled={!canSubmit}
-              onPress={submit}
-            >
-              {checking ? (
-                <ActivityIndicator color={colors.bg} />
-              ) : (
-                <Text style={styles.primaryBtnText}>Enter</Text>
-              )}
-            </Pressable>
-          </Animated.View>
+        <View style={{ flexDirection: 'row', gap: space.md }}>
+          <Button title="Paste" icon="clipboard-outline" variant="secondary" onPress={paste} style={{ flex: 1 }} />
+          <Button title="Open store" onPress={() => join(key)} loading={checking} disabled={key.trim().length < 4} style={{ flex: 2 }} />
         </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+
+        <Text variant="footnote" tone="secondary" style={{ marginTop: space.xl, textAlign: 'center' }}>
+          Don’t have a key? Ask the store owner to create one under Reach on their store dashboard.
+        </Text>
+      </ScrollView>
+
+      <KeyScanner
+        visible={scanning}
+        onClose={() => setScanning(false)}
+        onKey={(k) => {
+          setKey(k);
+          join(k);
+        }}
+      />
+    </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg, overflow: 'hidden' },
-
-  glowOuter: {
-    position: 'absolute',
-    top: -140,
-    right: -120,
-    width: 380,
-    height: 380,
-    borderRadius: 190,
-    backgroundColor: 'rgba(192,178,67,0.06)',
-  },
-  glowInner: {
-    position: 'absolute',
-    top: -60,
-    right: -50,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: 'rgba(192,178,67,0.08)',
-  },
-
-  center: { flex: 1, justifyContent: 'center', paddingHorizontal: 20 },
-
-  header: { marginBottom: 36 },
-  accent: {
-    width: 44,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.tint,
-    marginBottom: 20,
-  },
-  title: { ...t.largeTitle, fontSize: 40, lineHeight: 46, letterSpacing: -0.5 },
-  titleAccent: { color: colors.tint },
-  subtitle: { ...t.body, color: '#a8a8ad', marginTop: 12 },
-
-  sectionHeader: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#8a8a8e',
-    letterSpacing: 0.8,
-    marginLeft: 4,
-    marginBottom: 8,
-  },
-  inputCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    paddingRight: 14,
-    marginBottom: 8,
-  },
-  inputFocused: { borderColor: 'rgba(192,178,67,0.6)' },
-  inputError: { borderColor: colors.destructive },
-  input: {
-    flex: 1,
-    fontSize: 17,
-    color: colors.label,
-    paddingHorizontal: 16,
-    paddingVertical: 15,
-  },
-  reveal: { color: colors.tint, fontSize: 14, fontWeight: '600' },
-
-  fieldError: {
-    color: colors.destructive,
-    fontSize: 13,
-    marginTop: 4,
-    marginLeft: 4,
-    marginBottom: 4,
-  },
-
-  primaryBtn: {
-    backgroundColor: colors.tint,
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  primaryBtnDisabled: { opacity: 0.4 },
-  primaryBtnText: { fontSize: 17, fontWeight: '700', color: colors.bg },
-});

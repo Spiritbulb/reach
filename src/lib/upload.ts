@@ -1,33 +1,27 @@
-import * as FileSystem from 'expo-file-system/legacy';
+import { getValidAccessToken } from '@/lib/auth';
 
-export async function uploadProductImage(params: {
-  vendorId: string;
-  productId: string;
-  localUri: string;
-  fileName: string;
-  mimeType?: string | null;
-}): Promise<string> {
-  const { vendorId, productId, localUri, fileName, mimeType } = params;
+const ORIGIN = 'https://mcloud.co.ke';
 
-  const key = `product-images/${vendorId}/${productId}/${fileName}`;
+/**
+ * Uploads one product photo and returns its public URL. The server checks the product is the vendor's
+ * and chooses the storage path; the app only sends the file.
+ */
+export async function uploadProductPhoto(params: { productId: string; localUri: string; mimeType?: string | null }): Promise<string> {
+  const token = await getValidAccessToken();
+  if (!token) throw new Error('Please sign in again.');
 
-  const uploadRes = await FileSystem.uploadAsync(
-    `https://mcloud.co.ke/api/upload?key=${encodeURIComponent(key)}`,
-    localUri,
-    {
-      httpMethod: 'PUT',
-      uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-      headers: {
-        'Content-Type': mimeType || 'image/jpeg',
-      },
-    }
-  );
+  const type = params.mimeType || 'image/jpeg';
+  const form = new FormData();
+  // React Native's FormData takes a { uri, name, type } descriptor for files.
+  form.append('file', { uri: params.localUri, name: `photo.${type.split('/')[1] ?? 'jpg'}`, type } as unknown as Blob);
 
-  if (uploadRes.status < 200 || uploadRes.status >= 300) {
-    throw new Error(uploadRes.body || `Upload failed (${uploadRes.status})`);
-  }
-
-  const body = JSON.parse(uploadRes.body);
-  if (!body?.url) throw new Error('Upload succeeded but no public URL was returned');
+  const res = await fetch(`${ORIGIN}/api/mobile/reach/vendor/products/${encodeURIComponent(params.productId)}/photo`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` }, // no Content-Type: fetch sets the multipart boundary
+    body: form,
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error ?? `Upload failed (${res.status})`);
+  if (!body?.url) throw new Error('Upload succeeded but no photo address came back.');
   return body.url as string;
 }

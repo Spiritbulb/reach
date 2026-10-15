@@ -1,134 +1,88 @@
+import { useArea } from '@/lib/area';
+import { useCart } from '@/lib/CartContext';
 import { productCache } from '@/lib/productCache';
+import { Product, ReachAPI } from '@/lib/reach';
+import { AccountButton } from '@/ui/AccountButton';
+import { CartBar } from '@/ui/CartBar';
+import { ProductImage } from '@/ui/ProductImage';
+import { color, EmptyState, ErrorState, haptic, kes, ListSkeleton, radius, space, Text } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Animated,
-  Dimensions,
-  Easing,
-  FlatList,
-  Image,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Header } from '../../components/header';
-import { useCart } from '../../lib/CartContext';
-import { Product, ReachAPI } from '../../lib/reach';
-import { colors, type as t } from '../_theme';
+import { Stack, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Linking, Pressable, RefreshControl, SectionList, View } from 'react-native';
 
-const SCREEN_PADDING = 16;
-const GRID_GUTTER = 14;
-const CARD_WIDTH = (Dimensions.get('window').width - SCREEN_PADDING * 2 - GRID_GUTTER) / 2;
+type VendorSection = { vendorId: string; title: string; storeUrl: string | null; data: Product[] };
 
-function ProductCard({ product, onAdd, onOpen, index }: { product: Product; onAdd: () => void; onOpen: () => void; index: number }) {
-  const [imageFailed, setImageFailed] = useState(false);
-  const [justAdded, setJustAdded] = useState(false);
-  const scale = useRef(new Animated.Value(1)).current;
-  const enter = useRef(new Animated.Value(0)).current;
-  const firstImage = product.images?.[0];
-  const hasImage = !!firstImage && !imageFailed;
-
-  // staggered fade-in, capped so long lists don't wait forever
-  useEffect(() => {
-    Animated.timing(enter, {
-      toValue: 1,
-      duration: 400,
-      delay: Math.min(index, 8) * 60,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, []);
-
-  function handleAdd() {
-    onAdd();
-    setJustAdded(true);
-    Animated.sequence([
-      Animated.spring(scale, { toValue: 1.25, useNativeDriver: true, speed: 40, bounciness: 12 }),
-      Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 40, bounciness: 8 }),
-    ]).start();
-    setTimeout(() => setJustAdded(false), 900);
-  }
-
+function ProductRow({ product, onOpen, onAdd, qtyInCart }: { product: Product; onOpen: () => void; onAdd: () => void; qtyInCart: number }) {
+  const soldOut = !product.inStock;
   return (
-    <Animated.View
-      style={[
-        styles.cardWrap,
-        {
-          opacity: enter,
-          transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
-        },
-      ]}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${product.name}, ${kes(product.buyerPrice)}${soldOut ? ', sold out' : ''}`}
+      onPress={onOpen}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', padding: space.md, backgroundColor: pressed ? color.surfaceRaised : color.surface, opacity: soldOut ? 0.55 : 1 })}
     >
-      <Pressable onPress={onOpen} style={({ pressed }) => pressed && { opacity: 0.85 }}>
-      <View style={styles.thumb}>
-        {hasImage ? (
-          <Image
-            source={{ uri: firstImage }}
-            style={styles.thumbImage}
-            resizeMode="cover"
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <View style={styles.thumbPlaceholder}>
-            <Text style={styles.thumbPlaceholderText}>{product.name.charAt(0).toUpperCase()}</Text>
-          </View>
-        )}
-        <Pressable onPress={handleAdd} hitSlop={8} disabled={justAdded} style={styles.addFabPos}>
-          <Animated.View
-            style={[styles.addFab, justAdded && styles.addFabConfirmed, { transform: [{ scale }] }]}
-          >
-            <Ionicons name={justAdded ? 'checkmark' : 'add'} size={20} color={colors.bg} />
-          </Animated.View>
-        </Pressable>
+      <ProductImage uri={product.images[0]} name={product.name} size={64} />
+      <View style={{ flex: 1, marginHorizontal: space.md }}>
+        <Text variant="headline" numberOfLines={1}>{product.name}</Text>
+        <Text variant="subhead" tone="secondary" style={{ marginTop: 2 }}>{soldOut ? 'Sold out' : kes(product.buyerPrice)}</Text>
+        {product.stockLeft != null && product.stockLeft > 0 && product.stockLeft <= 5 ? (
+          <Text variant="caption" tone="warning" style={{ marginTop: 2 }}>Only {product.stockLeft} left</Text>
+        ) : null}
       </View>
-      <Text style={styles.vendorName} numberOfLines={1}>
-        {product.vendorName}
-      </Text>
-      <Text style={styles.productName} numberOfLines={1}>
-        {product.name}
-      </Text>
-      <Text style={styles.productPrice}>KES {product.buyerPrice.toLocaleString()}</Text>
-      </Pressable>
-    </Animated.View>
+      {!soldOut && (
+        <Pressable
+          onPress={onAdd}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`Add ${product.name} to cart`}
+          style={({ pressed }) => ({ minWidth: 44, minHeight: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: qtyInCart ? color.tint : color.tintSoft, opacity: pressed ? 0.7 : 1 })}
+        >
+          {qtyInCart ? <Text variant="headline" style={{ color: color.onTint }}>{qtyInCart}</Text> : <Ionicons name="add" size={24} color={color.tint} />}
+        </Pressable>
+      )}
+    </Pressable>
   );
 }
 
 export default function Browse() {
   const router = useRouter();
-  const { count, addToCart } = useCart();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const { selected, label, loading: areaLoading, error: areaError, reload: reloadAreas } = useArea();
+  const { cart, addToCart } = useCart();
+  const [products, setProducts] = useState<Product[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [toastText, setToastText] = useState<string | null>(null);
-  const toastOpacity = useRef(new Animated.Value(0)).current;
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
+    if (!selected) return;
     try {
-      const list = await ReachAPI.getProducts();
-productCache.setMany(list);
-setProducts(list);
+      const list = await ReachAPI.getProducts(selected.id);
+      productCache.setMany(list);
+      setProducts(list);
       setError(null);
     } catch (e: any) {
-      setError(e.message);
+      setError(e?.message ?? 'Could not load stores');
     }
-  }, []);
+  }, [selected]);
 
-  useFocusEffect(
-    useCallback(() => {
-      let cancelled = false;
-      setLoading(true);
-      load().finally(() => !cancelled && setLoading(false));
-      return () => {
-        cancelled = true;
-      };
-    }, [load])
-  );
+  // Reload whenever the area changes; show the skeleton, not the old area's stores.
+  useEffect(() => {
+    setProducts(null);
+    load();
+  }, [load]);
+
+  const qty = useMemo(() => new Map(cart.map((l) => [l.product.id, l.qty])), [cart]);
+
+  const sections = useMemo<VendorSection[]>(() => {
+    const byVendor = new Map<string, VendorSection>();
+    for (const p of products ?? []) {
+      const key = p.vendorId ?? 'none';
+      const s = byVendor.get(key) ?? { vendorId: key, title: p.vendorName, storeUrl: p.storeUrl, data: [] };
+      s.data.push(p);
+      byVendor.set(key, s);
+    }
+    return [...byVendor.values()].sort((a, b) => a.title.localeCompare(b.title));
+  }, [products]);
 
   async function onRefresh() {
     setRefreshing(true);
@@ -136,222 +90,101 @@ setProducts(list);
     setRefreshing(false);
   }
 
-  function handleAdd(item: Product) {
-    addToCart(item);
-    setToastText(`Added ${item.name}`);
-    toastOpacity.stopAnimation();
-    Animated.sequence([
-      Animated.timing(toastOpacity, { toValue: 1, duration: 180, useNativeDriver: true }),
-      Animated.delay(1400),
-      Animated.timing(toastOpacity, { toValue: 0, duration: 220, useNativeDriver: true }),
-    ]).start(({ finished }) => {
-      if (finished) setToastText(null);
-    });
+  const header = (
+    <Stack.Screen options={{ headerRight: () => <AccountButton /> }} />
+  );
+
+  // Not chosen yet: the whole screen is the one question that matters.
+  if (!selected) {
+    return (
+      <View style={{ flex: 1, backgroundColor: color.bg }}>
+        {header}
+        {areaError ? (
+          <ErrorState message={areaError} onRetry={reloadAreas} />
+        ) : areaLoading ? (
+          <ListSkeleton rows={3} />
+        ) : (
+          <EmptyState icon="location-outline" title="Where are you shopping from?" body="Pick your area and we’ll show the stores that deliver to you." action={{ label: 'Choose area', onPress: () => router.push('/buy/area') }} />
+        )}
+      </View>
+    );
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <Header onCartPress={() => router.push('/buy/cart')} cartCount={count} showMenu />
-
-      {toastText && (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.toastWrap,
-            {
-              opacity: toastOpacity,
-              transform: [
-                { translateY: toastOpacity.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) },
-              ],
-            },
-          ]}
-        >
-          <View style={styles.toast}>
-            <Ionicons name="checkmark-circle" size={16} color={colors.tint} />
-            <Text style={styles.toastText}>{toastText}</Text>
-          </View>
-        </Animated.View>
-      )}
-
-      {loading && (
-        <View style={{ paddingTop: 60 }}>
-          <ActivityIndicator color={colors.tint} />
-        </View>
-      )}
-
-      {error && !loading && (
-        <View style={styles.errorCard}>
-          <Text style={styles.errorTitle}>Couldn't load listings</Text>
-          <Text style={styles.errorBody}>{error}</Text>
-          <Pressable onPress={onRefresh}>
-            <Text style={styles.errorRetry}>Try Again</Text>
-          </Pressable>
-        </View>
-      )}
-
-      {!loading && !error && (
-        <FlatList
-          data={products}
-          keyExtractor={(p) => p.id}
-          numColumns={2}
-          columnWrapperStyle={{ justifyContent: 'space-between' }}
-          contentContainerStyle={{ padding: SCREEN_PADDING, paddingBottom: 120 }}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.tint} />
-          }
-          ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <Ionicons name="storefront-outline" size={40} color="#6b6a6a" />
-              <Text style={styles.emptyTitle}>Nothing listed yet</Text>
-              <Text style={styles.emptyBody}>Check back soon, or pull down to refresh.</Text>
-            </View>
-          }
-          renderItem={({ item, index }) => (
-            <ProductCard product={item} index={index} onAdd={() => handleAdd(item)} onOpen={() => router.push({ pathname: '/buy/[id]', params: { id: item.id } })}/>
-          )}
-        />
-      )}
-
-      {count > 0 && (
-        <View style={styles.cartBarWrap} pointerEvents="box-none">
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      {header}
+      <SectionList
+        sections={sections}
+        keyExtractor={(p) => p.id}
+        contentInsetAdjustmentBehavior="automatic"
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 120 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.tint} />}
+        ListHeaderComponent={
           <Pressable
-            style={({ pressed }) => [styles.cartBar, pressed && { opacity: 0.9, transform: [{ scale: 0.985 }] }]}
-            onPress={() => router.push('/buy/cart')}
+            accessibilityRole="button"
+            accessibilityLabel={`Shopping from ${label}. Change area`}
+            onPress={() => {
+              haptic.select();
+              router.push('/buy/area');
+            }}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 44, marginBottom: space.sm, opacity: pressed ? 0.6 : 1 })}
           >
-            <View style={styles.cartBadge}>
-              <Text style={styles.cartBadgeText}>{count}</Text>
-            </View>
-            <Text style={styles.cartBarText}>
-              {count} item{count > 1 ? 's' : ''} in cart
-            </Text>
-            <Text style={styles.cartBarChevron}>View</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.tint} />
+            <Ionicons name="location" size={18} color={color.tint} />
+            <Text variant="headline" style={{ marginLeft: space.xs }}>{label}</Text>
+            <Ionicons name="chevron-down" size={16} color={color.secondary} style={{ marginLeft: space.xs }} />
           </Pressable>
-        </View>
-      )}
-    </SafeAreaView>
+        }
+        renderSectionHeader={({ section }) => (
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: space.lg, marginBottom: space.sm, marginHorizontal: space.xs }}>
+            <Text variant="title2">{section.title}</Text>
+            {section.storeUrl ? (
+              <Pressable onPress={() => Linking.openURL(section.storeUrl!).catch(() => {})} hitSlop={10}>
+                <Text variant="subhead" tone="tint">Visit store</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        )}
+        renderSectionFooter={() => null}
+        renderItem={({ item, index, section }) => (
+          <View
+            style={{
+              overflow: 'hidden',
+              borderTopLeftRadius: index === 0 ? radius.lg : 0,
+              borderTopRightRadius: index === 0 ? radius.lg : 0,
+              borderBottomLeftRadius: index === section.data.length - 1 ? radius.lg : 0,
+              borderBottomRightRadius: index === section.data.length - 1 ? radius.lg : 0,
+              borderBottomWidth: index === section.data.length - 1 ? 0 : 0.5,
+              borderBottomColor: color.separator,
+            }}
+          >
+            <ProductRow
+              product={item}
+              qtyInCart={qty.get(item.id) ?? 0}
+              onOpen={() => router.push({ pathname: '/buy/[id]', params: { id: item.id } })}
+              onAdd={() => {
+                haptic.success();
+                addToCart(item);
+              }}
+            />
+          </View>
+        )}
+        ListEmptyComponent={
+          products === null && !error ? (
+            <ListSkeleton rows={4} />
+          ) : error ? (
+            <ErrorState message={error} onRetry={onRefresh} />
+          ) : (
+            <EmptyState
+              icon="storefront-outline"
+              title={`No stores in ${label} yet`}
+              body="We’re adding stores all the time. Try a nearby area."
+              action={{ label: 'Change area', onPress: () => router.push('/buy/area') }}
+            />
+          )
+        }
+      />
+      <CartBar />
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-
-  titleBlock: { marginBottom: 24, marginTop: 4 },
-  accent: {
-    width: 44,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.tint,
-    marginBottom: 16,
-  },
-  title: { ...t.largeTitle, fontSize: 34, lineHeight: 40, letterSpacing: -0.5 },
-  titleAccent: { color: colors.tint },
-
-  cardWrap: { width: CARD_WIDTH, marginBottom: 22 },
-
-  thumb: {
-    width: CARD_WIDTH,
-    height: CARD_WIDTH,
-    borderRadius: 16,
-    backgroundColor: colors.card,
-    overflow: 'hidden',
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-  },
-  thumbImage: { width: '100%', height: '100%' },
-  thumbPlaceholder: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#2a2a2a',
-  },
-  thumbPlaceholderText: { fontSize: 36, fontWeight: '700', color: '#525256' },
-
-  addFabPos: { position: 'absolute', right: 8, bottom: 8 },
-  addFab: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.action,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 3,
-  },
-  addFabConfirmed: { backgroundColor: '#34C759' },
-
-  vendorName: { fontSize: 12, fontWeight: '500', color: '#8a8a8e', marginBottom: 2 },
-  productName: { fontSize: 15, fontWeight: '600', color: colors.label },
-  productPrice: { fontSize: 14, fontWeight: '600', color: colors.tint, marginTop: 3 },
-
-  toastWrap: {
-    position: 'absolute',
-    top: 90,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#242424',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 20,
-    paddingVertical: 9,
-    paddingHorizontal: 16,
-    elevation: 6,
-  },
-  toastText: { color: colors.label, fontSize: 13, fontWeight: '600' },
-
-  emptyState: { alignItems: 'center', paddingTop: 60, paddingHorizontal: 32, gap: 8 },
-  emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.label, marginTop: 4 },
-  emptyBody: { fontSize: 15, color: '#8a8a8e', textAlign: 'center' },
-
-  errorCard: {
-    margin: 16,
-    padding: 18,
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
-  errorTitle: { fontSize: 17, fontWeight: '600', color: colors.label, marginBottom: 4 },
-  errorBody: { fontSize: 15, color: '#8a8a8e', marginBottom: 12 },
-  errorRetry: { fontSize: 15, fontWeight: '700', color: colors.tint },
-
-  cartBarWrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-  },
-  cartBar: {
-    backgroundColor: '#242424',
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(192,178,67,0.35)',
-    elevation: 8,
-  },
-  cartBadge: {
-    backgroundColor: colors.tint,
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
-    paddingHorizontal: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  cartBadgeText: { color: colors.bg, fontSize: 12, fontWeight: '800' },
-  cartBarText: { color: colors.label, fontSize: 15, fontWeight: '500', flex: 1 },
-  cartBarChevron: { color: colors.tint, fontSize: 15, fontWeight: '700', marginRight: 2 },
-});
