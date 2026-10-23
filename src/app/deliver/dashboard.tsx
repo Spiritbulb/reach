@@ -115,8 +115,9 @@ export default function Dashboard() {
   }
 
   async function enableNotifications() {
-    const ok = await registerForPush();
-    if (ok) setNotifyOff(false);
+    const result = await registerForPush();
+    if (result === 'ok') setNotifyOff(false);
+    else if (result === 'error') Alert.alert('Couldn’t finish setting up', 'Notifications are allowed, but we couldn’t register this phone. Check your connection and try again.');
     else Alert.alert('Notifications are off', 'Turn them on for Reach in Settings to hear about new orders.', [{ text: 'Not now', style: 'cancel' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]);
   }
 

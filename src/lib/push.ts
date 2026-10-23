@@ -12,11 +12,14 @@ Notifications.setNotificationHandler({
 /**
  * Asks for notification permission and registers this device's Expo push token with the server.
  * Call it at a moment that explains itself (after joining a store, after a first order), never at
- * launch. Returns false when permission is refused or this is a simulator; never throws.
+ * launch. Never throws. 'denied' means the user refused permission (only then is Settings the fix);
+ * 'error' means permission is fine but the token or server step failed (offline, no FCM credentials).
  */
-export async function registerForPush(): Promise<boolean> {
+export type PushResult = 'ok' | 'denied' | 'error';
+
+export async function registerForPush(): Promise<PushResult> {
   try {
-    if (!Device.isDevice) return false;
+    if (!Device.isDevice) return 'error';
 
     // Android 13+ shows the permission prompt only once a channel exists.
     if (Platform.OS === 'android') {
@@ -29,7 +32,7 @@ export async function registerForPush(): Promise<boolean> {
 
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
-    if (status !== 'granted') return false;
+    if (status !== 'granted') return 'denied';
 
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
@@ -38,8 +41,8 @@ export async function registerForPush(): Promise<boolean> {
       method: 'POST',
       body: JSON.stringify({ token, platform: Platform.OS }),
     });
-    return res.ok === true;
+    return res.ok === true ? 'ok' : 'error';
   } catch {
-    return false; // offline or no FCM credentials yet: try again next time
+    return 'error'; // offline or no FCM credentials yet: try again next time
   }
 }

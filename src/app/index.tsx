@@ -2,8 +2,8 @@ import { getSession, signInWithGoogle, signInWithSpecialAccess } from '@/lib/aut
 import { Button, color, Field, space, Text } from '@/ui';
 import { Image as ExpoImage } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,21 +16,32 @@ export default function Landing() {
   const [password, setPassword] = useState('');
   const [checking, setChecking] = useState(true);
 
-  useEffect(() => {
-    getSession()
-      .then((s) => {
-        if (s) {
-          router.replace('/role-picker');
-        } else {
+  // Runs on every focus, not just mount: if Landing is still in the back stack (hardware back,
+  // swipe back) a signed-in user must be sent onward, never shown the login screen.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getSession()
+        .then((s) => {
+          if (!active) return;
+          if (s) {
+            setChecking(true);
+            router.replace('/role-picker');
+          } else {
+            setChecking(false);
+            SplashScreen.hideAsync(); // only reveal landing for logged-out users
+          }
+        })
+        .catch(() => {
+          if (!active) return;
           setChecking(false);
-          SplashScreen.hideAsync(); // only reveal landing for logged-out users
-        }
-      })
-      .catch(() => {
-        setChecking(false);
-        SplashScreen.hideAsync();
-      });
-  }, [router]);
+          SplashScreen.hideAsync();
+        });
+      return () => {
+        active = false;
+      };
+    }, [router]),
+  );
 
   if (checking) return null;
 
