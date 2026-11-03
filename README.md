@@ -2,6 +2,13 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## Environment
+
+Shoppers sign in with Supabase (the same account as any mcloud web storefront); sellers and admins use Google through mcloud (WorkOS). Set these for builds (public values, not secrets):
+
+- `EXPO_PUBLIC_SUPABASE_URL`: the mcloud Supabase project URL (defaults to the production project)
+- `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: its publishable key; shopper sign-in fails without it
+
 ## Get started
 
 1. Install dependencies
