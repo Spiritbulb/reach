@@ -1,5 +1,5 @@
 import { registerForPush } from '@/lib/push';
-import { ReachAPI, ReachOrder, VendorEarnings, VendorProfile } from '@/lib/reach';
+import { ManagedStore, ReachAPI, ReachOrder, VendorEarnings, VendorProfile } from '@/lib/reach';
 import { AccountButton } from '@/ui/AccountButton';
 import { Banner, Button, color, EmptyState, ErrorState, haptic, kes, ListSkeleton, Pill, radius, Row, Section, Segmented, space, Text } from '@/ui';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
@@ -21,8 +21,9 @@ function timeAgo(iso?: string) {
   return `${Math.round(hrs / 24)} d ago`;
 }
 
-function ListingBanner({ profile }: { profile: VendorProfile }) {
-  const open = () => Linking.openURL(DASHBOARD_URL).catch(() => {});
+function ListingBanner({ profile, onFix }: { profile: VendorProfile; onFix?: () => void }) {
+  // Owners fix their listing in the app; key-joined staff are pointed at the web dashboard.
+  const open = onFix ?? (() => Linking.openURL(DASHBOARD_URL).catch(() => {}));
   switch (profile.approvalStatus) {
     case 'approved':
       return profile.listed ? null : (
@@ -49,6 +50,9 @@ export default function Dashboard() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [tab, setTab] = useState<'todo' | 'done'>('todo');
   const [notifyOff, setNotifyOff] = useState(false);
+  // Stores this account owns or administers. Empty for key-joined staff, who only run orders.
+  const [managed, setManaged] = useState<ManagedStore[]>([]);
+  const owner = managed.some((m) => m.current);
 
   const load = useCallback(async () => {
     const raw = await SecureStore.getItemAsync(SESSION_KEY);
@@ -61,14 +65,19 @@ export default function Dashboard() {
       const p = await ReachAPI.getVendorProfile();
       if (!p) {
         await SecureStore.deleteItemAsync(SESSION_KEY);
-        Alert.alert('Access ended', 'Your store key is no longer active. Ask the store owner for a new one.');
+        Alert.alert('Access ended', 'You no longer have access to this store. Ask the owner for a store key, or open one of your own stores.');
         router.replace('/deliver');
         return;
       }
       setProfile(p);
-      const [o, e] = await Promise.all([ReachAPI.getOrdersForVendor(p.id), ReachAPI.getVendorEarnings().catch(() => null)]);
+      const [o, e, m] = await Promise.all([
+        ReachAPI.getOrdersForVendor(p.id),
+        ReachAPI.getVendorEarnings().catch(() => null),
+        ReachAPI.vendorStores().catch(() => [] as ManagedStore[]),
+      ]);
       setOrders(o);
       setEarnings(e);
+      setManaged(m);
       setError(null);
 
       // Keep this device's push token fresh; if notifications are off, offer to turn them on.
@@ -140,7 +149,7 @@ export default function Dashboard() {
 
         {profile && (
           <>
-            <ListingBanner profile={profile} />
+            <ListingBanner profile={profile} onFix={owner ? () => router.push('/deliver/store') : undefined} />
             {notifyOff && <Banner tone="tint" icon="notifications" title="Hear about new orders" body="Turn on notifications so you know the moment someone orders." action={{ label: 'Turn on', onPress: enableNotifications }} />}
 
             {profile.approvalStatus === 'approved' && profile.listed && profile.areaName ? (
@@ -161,6 +170,17 @@ export default function Dashboard() {
               <Row title="Products" subtitle="Prices, stock and photos" chevron onPress={() => router.push('/deliver/products')} last={!profile.storeUrl} />
               {profile.storeUrl ? <Row title="Visit my storefront" chevron last onPress={() => Linking.openURL(profile.storeUrl!).catch(() => {})} /> : null}
             </Section>
+
+            {owner && profile.storeSlug ? (
+              <Section title="Manage store" footer="Web orders are from your own storefront, separate from Reach orders below.">
+                <Row title="Web orders" subtitle="Orders on your storefront" chevron onPress={() => router.push('/deliver/web-orders')} />
+                <Row title="Branding" subtitle="Name, logo and description" chevron onPress={() => router.push('/deliver/branding')} />
+                <Row title="Delivery and payouts" subtitle="Areas you deliver to, M-Pesa number" chevron onPress={() => router.push('/deliver/store')} />
+                <Row title="Staff keys" subtitle="Let your team run orders" chevron onPress={() => router.push('/deliver/keys')} />
+                <Row title="Analytics" subtitle="Sales and visitors" chevron last={managed.length < 2} onPress={() => router.push('/deliver/analytics')} />
+                {managed.length > 1 ? <Row title="Switch store" chevron last onPress={() => router.push('/sell/start')} /> : null}
+              </Section>
+            ) : null}
 
             <Segmented
               value={tab}

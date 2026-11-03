@@ -71,33 +71,34 @@ export default function RolePicker() {
       </Text>
 
       {!me.role && (
-        <Section footer="You can’t shop and sell from the same account. To do both, use two accounts.">
-          <Row
-            title="I’m shopping"
-            subtitle="Browse what’s available near you and get it delivered"
-            left={<Text variant="title2">🛍️</Text>}
-            chevron
-            onPress={() => router.replace('/onboarding/buyer')}
-          />
+        <Section footer="Shopping uses an email account, the same one as any mcloud store.">
           <Row
             title="I’m selling"
-            subtitle="Enter your store’s key to manage orders and stock"
+            subtitle="Create your store, list one you have, or use a staff key"
             left={<Text variant="title2">🏪</Text>}
             chevron
+            onPress={() => router.replace('/sell/start')}
+          />
+          <Row
+            title="I’m shopping"
+            subtitle="Sign in with your email to browse and order"
+            left={<Text variant="title2">🛍️</Text>}
+            chevron
             last
-            onPress={() => router.replace('/deliver')}
+            onPress={() => router.replace('/shop-auth/sign-in')}
           />
         </Section>
       )}
 
       {me.role === 'rch-customer' && (
         <Section>
-          <Row title="Shop" subtitle="Browse and order" left={<Text variant="title2">🛍️</Text>} chevron last onPress={() => go('rch-customer', '/buy')} />
+          <Row title="Shop" subtitle="Sign in with your email to shop" left={<Text variant="title2">🛍️</Text>} chevron last onPress={() => router.replace('/shop-auth/sign-in?moved=1')} />
         </Section>
       )}
       {me.role === 'rch-vendor' && (
         <Section>
-          <Row title="My store" subtitle="Orders, products and payouts" left={<Text variant="title2">🏪</Text>} chevron last onPress={() => go('rch-vendor', '/deliver/dashboard')} />
+          <Row title="My store" subtitle="Orders, products and payouts" left={<Text variant="title2">🏪</Text>} chevron onPress={() => go('rch-vendor', '/deliver/dashboard')} />
+          <Row title="Add or switch store" subtitle="Create a store or list another one you own" left={<Text variant="title2">➕</Text>} chevron last onPress={() => router.push('/sell/start')} />
         </Section>
       )}
 
