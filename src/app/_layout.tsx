@@ -7,6 +7,7 @@ WebBrowser.maybeCompleteAuthSession();
 
 import UpdateModal from '@/components/update-modal';
 import { getValidAccessToken, handleAuthCallbackUrl } from '@/lib/auth';
+import { getShopperAccessToken } from '@/lib/shopper-auth';
 import { ROLE_ROUTES } from '@/lib/role';
 import { stackScreen } from '@/ui/nav';
 import * as Linking from 'expo-linking';
@@ -38,6 +39,13 @@ export default function RootLayout() {
     async function checkExistingSession() {
       try {
         // timeout is shorter than the splash safety net, so no late redirects
+        // A signed-in shopper (Supabase) goes straight to the shop.
+        const shopper = await withTimeout(getShopperAccessToken(), 3500);
+        if (done) return;
+        if (shopper) {
+          router.replace('/buy' as never);
+          return;
+        }
         const token = await withTimeout(getValidAccessToken(), 3500);
         if (!token || done) return; // stay on Landing
         const role = await SecureStore.getItemAsync('reach_role');

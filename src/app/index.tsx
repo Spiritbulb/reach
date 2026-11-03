@@ -1,4 +1,5 @@
 import { getSession, signInWithGoogle, signInWithSpecialAccess } from '@/lib/auth';
+import { getShopperAccessToken } from '@/lib/shopper-auth';
 import { Button, color, Field, space, Text } from '@/ui';
 import { Image as ExpoImage } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
@@ -21,10 +22,13 @@ export default function Landing() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      getSession()
-        .then((s) => {
+      Promise.all([getShopperAccessToken(), getSession()])
+        .then(([shopper, s]) => {
           if (!active) return;
-          if (s) {
+          if (shopper) {
+            setChecking(true);
+            router.replace('/buy');
+          } else if (s) {
             setChecking(true);
             router.replace('/role-picker');
           } else {
@@ -91,7 +95,18 @@ export default function Landing() {
             <View style={styles.bottom}>
               {!specialAccessOpen ? (
                 <>
-                  <Button title="Continue with Google" icon="logo-google" onPress={onContinue} loading={loading} variant="light" />
+                  <Button title="Start shopping" icon="bag-handle-outline" onPress={() => router.push('/shop-auth/sign-in')} disabled={loading} variant="light" />
+                  <Button
+                    title="Sell on Reach"
+                    icon="logo-google"
+                    onPress={onContinue}
+                    loading={loading}
+                    variant="secondary"
+                    style={{ marginTop: space.md }}
+                  />
+                  <Text variant="footnote" tone="secondary" style={styles.hint}>
+                    Sellers sign in with Google.
+                  </Text>
                   {error ? <Text variant="footnote" tone="danger" style={styles.error}>{error}</Text> : null}
                   <Pressable
                     accessibilityRole="button"
@@ -147,7 +162,7 @@ export default function Landing() {
                     hitSlop={10}
                     style={styles.link}
                   >
-                    <Text variant="subhead" tone="secondary">Back to Google sign-in</Text>
+                    <Text variant="subhead" tone="secondary">Back</Text>
                   </Pressable>
                 </>
               )}
@@ -164,5 +179,6 @@ const styles = StyleSheet.create({
   top: { alignItems: 'center', paddingTop: space.xxl },
   bottom: { paddingBottom: space.lg },
   error: { textAlign: 'center', marginTop: space.md },
+  hint: { textAlign: 'center', marginTop: space.sm },
   link: { alignSelf: 'center', marginTop: space.lg, minHeight: 44, justifyContent: 'center' },
 });

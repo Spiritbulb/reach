@@ -26,20 +26,24 @@ export async function fetchRole(): Promise<Role> {
   return (await fetchMe()).role;
 }
 
+// Shopping now uses an email account (Supabase), not this WorkOS session. A WorkOS account that
+// was a buyer is sent to shopper sign-in; signing in with the same email links their old orders.
+const SHOPPER_SIGN_IN = '/shop-auth/sign-in?moved=1';
+
 /** Where each remembered role lands. 'admin' is the Reach admin view (platform admins only). */
 export const ROLE_ROUTES: Record<string, string> = {
   'rch-vendor': '/deliver/dashboard',
-  'rch-customer': '/buy',
+  'rch-customer': SHOPPER_SIGN_IN,
   admin: '/admin',
 };
 
 export const ROLE_ROUTE_KEYS: Record<'rch-customer' | 'rch-vendor', string> = {
-  'rch-customer': '/buy',
+  'rch-customer': SHOPPER_SIGN_IN,
   'rch-vendor': '/deliver/dashboard',
 };
 
 export function routeForRole(role: Role) {
-  if (role === 'rch-customer') return '/buy';
+  if (role === 'rch-customer') return SHOPPER_SIGN_IN;
   if (role === 'rch-vendor') return '/deliver/dashboard';
   return '/role-picker'; // whatever your picker route is
 }

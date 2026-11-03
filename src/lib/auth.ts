@@ -1,6 +1,7 @@
 import * as Linking from 'expo-linking';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
+import { shopperSignOut } from '@/lib/shopper-auth';
 
 type Session = {
   accessToken: string;
@@ -123,7 +124,8 @@ export async function getValidAccessToken(): Promise<string | null> {
 /** Everything this device remembers about who is signed in. The access token is short-lived and the
  * refresh token is dropped with it, so after this nothing here can call the API again. */
 export async function signOut(): Promise<void> {
-  await Promise.all(
-    [SESSION_KEY, 'reach_role', 'reach_courier_session'].map((k) => SecureStore.deleteItemAsync(k).catch(() => {})),
-  );
+  await Promise.all([
+    shopperSignOut(),
+    ...[SESSION_KEY, 'reach_role', 'reach_courier_session'].map((k) => SecureStore.deleteItemAsync(k).catch(() => {})),
+  ]);
 }
