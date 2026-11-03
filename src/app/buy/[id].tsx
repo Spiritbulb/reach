@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Linking, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 export default function ProductPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -74,8 +74,12 @@ export default function ProductPage() {
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.md, flexWrap: 'wrap', gap: space.sm }}>
             <Text variant="subhead" tone="secondary">Sold by</Text>
             <Text variant="subhead">{product.vendorName}</Text>
-            {product.storeUrl ? (
-              <Pressable onPress={() => Linking.openURL(product.storeUrl!).catch(() => {})} hitSlop={10}>
+            {product.storeSlug ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push({ pathname: '/buy/store/[slug]', params: { slug: product.storeSlug! } })}
+                hitSlop={10}
+              >
                 <Text variant="subhead" tone="tint">Visit store</Text>
               </Pressable>
             ) : null}

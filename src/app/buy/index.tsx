@@ -9,9 +9,9 @@ import { color, EmptyState, ErrorState, haptic, kes, ListSkeleton, radius, space
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, RefreshControl, SectionList, View } from 'react-native';
+import { Pressable, RefreshControl, SectionList, View } from 'react-native';
 
-type VendorSection = { vendorId: string; title: string; storeUrl: string | null; data: Product[] };
+type VendorSection = { vendorId: string; title: string; storeSlug: string | null; data: Product[] };
 
 function ProductRow({ product, onOpen, onAdd, qtyInCart }: { product: Product; onOpen: () => void; onAdd: () => void; qtyInCart: number }) {
   const soldOut = !product.inStock;
@@ -77,7 +77,7 @@ export default function Browse() {
     const byVendor = new Map<string, VendorSection>();
     for (const p of products ?? []) {
       const key = p.vendorId ?? 'none';
-      const s = byVendor.get(key) ?? { vendorId: key, title: p.vendorName, storeUrl: p.storeUrl, data: [] };
+      const s = byVendor.get(key) ?? { vendorId: key, title: p.vendorName, storeSlug: p.storeSlug, data: [] };
       s.data.push(p);
       byVendor.set(key, s);
     }
@@ -138,8 +138,12 @@ export default function Browse() {
         renderSectionHeader={({ section }) => (
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: space.lg, marginBottom: space.sm, marginHorizontal: space.xs }}>
             <Text variant="title2">{section.title}</Text>
-            {section.storeUrl ? (
-              <Pressable onPress={() => Linking.openURL(section.storeUrl!).catch(() => {})} hitSlop={10}>
+            {section.storeSlug ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push({ pathname: '/buy/store/[slug]', params: { slug: section.storeSlug! } })}
+                hitSlop={10}
+              >
                 <Text variant="subhead" tone="tint">Visit store</Text>
               </Pressable>
             ) : null}
