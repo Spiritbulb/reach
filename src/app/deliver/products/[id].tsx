@@ -25,6 +25,35 @@ export default function EditProduct() {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Owners can delete products; key-joined staff only edit them.
+  const [ownerSlug, setOwnerSlug] = useState<string | null>(null);
+
+  useEffect(() => {
+    ReachAPI.vendorStores()
+      .then((list) => setOwnerSlug(list.find((s) => s.current)?.slug ?? null))
+      .catch(() => {});
+  }, []);
+
+  function confirmDelete() {
+    if (!ownerSlug || !product) return;
+    Alert.alert(`Delete ${product.name}?`, 'It disappears from Reach and your storefront. Past orders keep it.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await ReachAPI.store.deleteProduct(ownerSlug, product.id);
+            haptic.success();
+            router.back();
+          } catch (e) {
+            haptic.error();
+            Alert.alert('Couldn’t delete', e instanceof Error ? e.message : 'Try again.');
+          }
+        },
+      },
+    ]);
+  }
 
   useEffect(() => {
     (async () => {
@@ -182,6 +211,8 @@ export default function EditProduct() {
         <Field label="Description" value={description} onChangeText={setDescription} multiline numberOfLines={4} textAlignVertical="top" style={{ minHeight: 110, paddingTop: space.md }} />
 
         {error ? <Text variant="footnote" tone="danger" style={{ marginBottom: space.md }}>{error}</Text> : null}
+
+        {ownerSlug ? <Button title="Delete product" variant="destructive" onPress={confirmDelete} style={{ marginTop: space.xl }} /> : null}
       </ScrollView>
 
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.lg, paddingBottom: space.xl, backgroundColor: color.bg, borderTopWidth: 0.5, borderTopColor: color.separator }}>

@@ -73,6 +73,7 @@ export interface ManagedStore {
   listed: boolean;
   approvalStatus: ApprovalStatus;
   current: boolean; // this account is the store's Reach vendor right now
+  settingsUrl: string | null; // the store's settings on the web
 }
 
 export interface VendorStoreDetails {

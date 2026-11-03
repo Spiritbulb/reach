@@ -25,3 +25,26 @@ export async function uploadProductPhoto(params: { productId: string; localUri: 
   if (!body?.url) throw new Error('Upload succeeded but no photo address came back.');
   return body.url as string;
 }
+
+/** Uploads a store logo and returns its public URL. Paths are prefixed with the store id. */
+export async function uploadStoreLogo(params: { storeId: string; localUri: string; mimeType?: string | null }): Promise<string> {
+  const token = await getValidAccessToken();
+  if (!token) throw new Error('Please sign in again.');
+
+  const type = params.mimeType || 'image/jpeg';
+  const ext = type.split('/')[1] ?? 'jpg';
+  const form = new FormData();
+  form.append('file', { uri: params.localUri, name: `logo.${ext}`, type } as unknown as Blob);
+  form.append('bucket', 'store-assets');
+  form.append('path', `${params.storeId}/logo-${Date.now()}.${ext}`);
+
+  const res = await fetch(`${ORIGIN}/api/mobile/upload`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` }, // no Content-Type: fetch sets the multipart boundary
+    body: form,
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error ?? `Upload failed (${res.status})`);
+  if (!body?.url) throw new Error('Upload succeeded but no logo address came back.');
+  return body.url as string;
+}
