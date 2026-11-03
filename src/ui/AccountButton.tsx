@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Linking, Pressable } from 'react-native';
 import { signOut } from '@/lib/auth';
 import { fetchMe } from '@/lib/role';
+import { getShopperAccessToken } from '@/lib/shopper-auth';
 import { color, HIT, haptic } from './index';
 
 const SUPPORT_URL = 'https://wa.me/thatbush';
@@ -14,12 +15,23 @@ export function AccountButton() {
   // Only platform admins can move between roles (they hold the admin view plus their own role); for
   // everyone else the account has one Reach role, enforced by the server.
   const [isAdmin, setIsAdmin] = useState(false);
+  // Shoppers (Supabase) have an account screen; sellers and admins (WorkOS) get the menu below.
+  const [shopper, setShopper] = useState(false);
   useEffect(() => {
-    fetchMe().then((m) => setIsAdmin(m.isAdmin)).catch(() => {});
+    getShopperAccessToken()
+      .then((t) => {
+        if (t) setShopper(true);
+        else fetchMe().then((m) => setIsAdmin(m.isAdmin)).catch(() => {});
+      })
+      .catch(() => {});
   }, []);
 
   function open() {
     haptic.select();
+    if (shopper) {
+      router.push('/buy/account');
+      return;
+    }
     Alert.alert('Account', undefined, [
       { text: 'Contact support', onPress: () => Linking.openURL(SUPPORT_URL).catch(() => {}) },
       ...(isAdmin ? [{ text: 'Switch view', onPress: () => router.replace('/role-picker?switch=1') }] : []),

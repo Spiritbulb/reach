@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, catalogApi, shopApi } from './api';
 
 export interface VendorProduct {
   id: string;
@@ -65,6 +65,63 @@ export interface Area {
 
 export type ApprovalStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'suspended';
 
+// ---- store owners (WorkOS): stores they manage, and the merchant routes mcloud-mobile also uses ----
+export interface ManagedStore {
+  id: string;
+  slug: string;
+  name: string;
+  listed: boolean;
+  approvalStatus: ApprovalStatus;
+  current: boolean; // this account is the store's Reach vendor right now
+}
+
+export interface VendorStoreDetails {
+  blocked: string | null;
+  listed: boolean;
+  approvalStatus: ApprovalStatus;
+  reviewNote: string | null;
+  areaId: string | null;
+  extraAreaIds: string[];
+  payoutPhone: string | null;
+  areas: Area[];
+  productCount: number;
+  description: string | null;
+}
+
+export interface StoreKey {
+  id: string;
+  key: string; // masked, except right after creation
+  label: string;
+  active: boolean;
+  created_at: string;
+  members: { name: string | null; email: string | null; joined_at: string }[];
+}
+
+export interface Branding {
+  name: string;
+  logo_url: string | null;
+  description: string | null;
+  canManage: boolean;
+}
+
+export interface WebOrder {
+  id: string;
+  order_number: string;
+  status: string;
+  fulfillment_status: string | null;
+  total: number;
+  currency: string;
+  customer_phone: string | null;
+  customer_email: string | null;
+  items: { id: string; title: string; quantity: number; price: number; image_url: string | null }[];
+  created_at: string | null;
+}
+
+export interface AnalyticsTotals {
+  totals?: { revenue?: number; orders?: number; visitors?: number; views?: number };
+  previous?: { revenue?: number; orders?: number; visitors?: number; views?: number };
+}
+
 // ---- admin ----
 export interface AdminVendor {
   id: string;
@@ -127,6 +184,36 @@ export interface VendorProfile {
   areaName: string | null; // "Westlands, Nairobi"
 }
 
+// ---- shopper (Supabase account) ----
+export interface ShopperProfile {
+  name: string | null;
+  email: string;
+  mpesaPhone: string | null;
+  linked: boolean; // an old Google (WorkOS) buyer account was linked by email
+}
+
+export interface ShopStore {
+  slug: string;
+  name: string;
+  logoUrl: string | null;
+  bannerUrl: string | null;
+  accent: string | null;
+  description: string | null;
+  areas: string[];
+  categories: { slug: string; name: string }[];
+}
+
+export interface ShopOrder {
+  id: string;
+  orderNumber: string;
+  status: string;
+  fulfillmentStatus: string;
+  total: number;
+  createdAt: string;
+  deliverTo: { area: string | null; address: string | null } | null;
+  items: { title: string; quantity: number; price: number; imageUrl: string | null }[];
+}
+
 export type PaymentStatus = 'pending' | 'success' | 'failed' | 'cancelled' | 'expired';
 
 // The server returns data already shaped like the types above (camelCase,
@@ -137,12 +224,12 @@ export const ReachAPI = {
   // Only stores that deliver to `areaId` (and are approved) come back.
   async getProducts(areaId?: string | null): Promise<Product[]> {
     const qs = areaId ? `?area=${encodeURIComponent(areaId)}` : '';
-    const { products } = await api<{ products: Product[] }>(`/reach/products${qs}`);
+    const { products } = await shopApi<{ products: Product[] }>(`/reach/products${qs}`);
     return products;
   },
 
   async getAreas(): Promise<Area[]> {
-    const { areas } = await api<{ areas: Area[] }>('/reach/areas');
+    const { areas } = await catalogApi<{ areas: Area[] }>('/reach/areas');
     return areas;
   },
 
@@ -152,7 +239,7 @@ export const ReachAPI = {
     phone: string;
     cart: CartLine[];
   }): Promise<{ orderId: string; orderNumber: string; total: number }> {
-    return api('/reach/orders', {
+    return shopApi('/reach/shop/orders', {
       method: 'POST',
       body: JSON.stringify({
         areaId: params.areaId,
@@ -166,14 +253,47 @@ export const ReachAPI = {
   // createOrder fires the STK push and returns immediately. Call this next: it polls
   // until the customer pays or the request fails, and returns the final status.
   // 'pending' means we gave up waiting (they may still pay; the order will update).
-  async waitForPayment(orderId: string, timeoutMs = 90_000): Promise<PaymentStatus> {
+  async waitForPayment(orderNumber: string, timeoutMs = 90_000): Promise<PaymentStatus> {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
       await new Promise((r) => setTimeout(r, 3000));
-      const { status } = await api<{ status: PaymentStatus }>(`/reach/orders/${orderId}`);
-      if (status !== 'pending') return status;
+      const { status } = await shopApi<{ status: PaymentStatus | null }>(`/reach/shop/orders/${encodeURIComponent(orderNumber)}`);
+      if (status && status !== 'pending') return status;
     }
     return 'pending';
+  },
+
+  async shopMe(): Promise<ShopperProfile> {
+    const { shopper } = await shopApi<{ shopper: ShopperProfile }>('/reach/shop/me');
+    return shopper;
+  },
+
+  async updateShopMe(patch: { name?: string; mpesaPhone?: string }): Promise<ShopperProfile> {
+    const { shopper } = await shopApi<{ shopper: ShopperProfile }>('/reach/shop/me', { method: 'PATCH', body: JSON.stringify(patch) });
+    return shopper;
+  },
+
+  async getShopStore(slug: string): Promise<ShopStore> {
+    const { store } = await shopApi<{ store: ShopStore }>(`/reach/shop/stores/${encodeURIComponent(slug)}`);
+    return store;
+  },
+
+  async getShopStoreProducts(slug: string, filter: { q?: string; category?: string | null } = {}): Promise<Product[]> {
+    const qs = new URLSearchParams();
+    if (filter.q?.trim()) qs.set('q', filter.q.trim());
+    if (filter.category) qs.set('category', filter.category);
+    const suffix = qs.toString() ? `?${qs}` : '';
+    const { products } = await shopApi<{ products: Product[] }>(`/reach/shop/stores/${encodeURIComponent(slug)}/products${suffix}`);
+    return products;
+  },
+
+  async getShopOrders(): Promise<ShopOrder[]> {
+    const { orders } = await shopApi<{ orders: ShopOrder[] }>('/reach/shop/orders');
+    return orders;
+  },
+
+  async getShopOrder(orderNumber: string): Promise<{ order: ShopOrder; status: PaymentStatus | null }> {
+    return shopApi(`/reach/shop/orders/${encodeURIComponent(orderNumber)}`);
   },
 
   // ---- vendor ----
@@ -244,6 +364,74 @@ export const ReachAPI = {
       method: 'PATCH',
       body: JSON.stringify({ fulfillment_status: 'fulfilled' }),
     });
+  },
+
+  // ---- store owners ----
+  async vendorStores(): Promise<ManagedStore[]> {
+    const { stores } = await api<{ stores: ManagedStore[] }>('/reach/vendor/stores');
+    return stores;
+  },
+
+  // Creates an org (if needed) and a store, asks Reach to list it, and makes this account its vendor.
+  async createVendorStore(input: { name: string; areaId: string; payoutPhone?: string }): Promise<string> {
+    const { slug } = await api<{ slug: string }>('/reach/vendor/stores', { method: 'POST', body: JSON.stringify(input) });
+    return slug;
+  },
+
+  // Lists a store this account manages and makes it the current one. areaId is needed the first time.
+  async listVendorStore(slug: string, input: { areaId?: string; payoutPhone?: string } = {}): Promise<void> {
+    await api(`/reach/vendor/stores/${encodeURIComponent(slug)}/list`, { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  async getVendorStore(): Promise<VendorStoreDetails> {
+    const { store } = await api<{ store: VendorStoreDetails }>('/reach/vendor/store');
+    return store;
+  },
+
+  async updateVendorStore(patch: { description?: string; areaId?: string; extraAreaIds?: string[]; payoutPhone?: string | null }): Promise<void> {
+    await api('/reach/vendor/store', { method: 'PATCH', body: JSON.stringify(patch) });
+  },
+
+  async vendorKeys(): Promise<{ keys: StoreKey[]; activeKeyCount: number; maxKeys: number }> {
+    return api('/reach/vendor/keys');
+  },
+
+  async createVendorKey(label: string): Promise<string> {
+    const { key } = await api<{ key: string }>('/reach/vendor/keys', { method: 'POST', body: JSON.stringify({ label }) });
+    return key;
+  },
+
+  async revokeVendorKey(id: string): Promise<void> {
+    await api(`/reach/vendor/keys/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  // The merchant routes mcloud-mobile uses (store access checked on the server).
+  store: {
+    async createProduct(slug: string, input: { name: string; price: number; description?: string | null; inventory_quantity?: number | null; track_inventory?: boolean }): Promise<{ id: string }> {
+      const { product } = await api<{ product: { id: string } }>(`/stores/${encodeURIComponent(slug)}/products`, { method: 'POST', body: JSON.stringify(input) });
+      return product;
+    },
+    async updateProduct(slug: string, id: string, patch: { images?: string[]; is_active?: boolean }): Promise<void> {
+      await api(`/stores/${encodeURIComponent(slug)}/products/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) });
+    },
+    async deleteProduct(slug: string, id: string): Promise<void> {
+      await api(`/stores/${encodeURIComponent(slug)}/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    },
+    async branding(slug: string): Promise<Branding> {
+      const { branding } = await api<{ branding: Branding }>(`/stores/${encodeURIComponent(slug)}/branding`);
+      return branding;
+    },
+    async updateBranding(slug: string, patch: { name?: string; logo_url?: string | null; description?: string | null }): Promise<void> {
+      await api(`/stores/${encodeURIComponent(slug)}/branding`, { method: 'PATCH', body: JSON.stringify(patch) });
+    },
+    async orders(slug: string): Promise<WebOrder[]> {
+      const { orders } = await api<{ orders: WebOrder[] }>(`/stores/${encodeURIComponent(slug)}/orders`);
+      return orders;
+    },
+    async analytics(slug: string, days = 30): Promise<AnalyticsTotals> {
+      const { analytics } = await api<{ analytics: AnalyticsTotals }>(`/stores/${encodeURIComponent(slug)}/analytics?days=${days}`);
+      return analytics ?? {};
+    },
   },
 
   // ---- admin (platform admins only; the server re-checks every call) ----
