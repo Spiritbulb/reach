@@ -1,9 +1,11 @@
 import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
 import { AppState, Modal, Pressable, Text, View } from 'react-native';
+import { useColors } from '@/ui';
 
 // set force={true} for critical fixes to hide the "Later" button
 export default function UpdateModal({ force = false }: { force?: boolean }) {
+  const c = useColors();
   const { isUpdatePending } = Updates.useUpdates();
   const [dismissed, setDismissed] = useState(false);
 
@@ -38,22 +40,22 @@ export default function UpdateModal({ force = false }: { force?: boolean }) {
           backgroundColor: 'rgba(0,0,0,0.6)',
         }}
       >
-        <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 20, gap: 12 }}>
-          <Text style={{ fontSize: 18, fontWeight: '600' }}>Update ready</Text>
-          <Text>
+        <View style={{ backgroundColor: c.surface, borderRadius: 16, padding: 20, gap: 12 }}>
+          <Text style={{ fontSize: 18, fontWeight: '600', color: c.label }}>Update ready</Text>
+          <Text style={{ color: c.label }}>
             {force
               ? 'We fixed something important. Restart to keep using the app.'
               : 'A new version is ready. Restart to get the latest fixes.'}
           </Text>
           <Pressable
             onPress={() => Updates.reloadAsync()}
-            style={{ backgroundColor: '#111', padding: 14, borderRadius: 10 }}
+            style={{ backgroundColor: c.tint, padding: 14, borderRadius: 10 }}
           >
-            <Text style={{ color: '#fff', textAlign: 'center' }}>Restart now</Text>
+            <Text style={{ color: c.onTint, textAlign: 'center' }}>Restart now</Text>
           </Pressable>
           {!force && (
             <Pressable onPress={() => setDismissed(true)} style={{ padding: 10 }}>
-              <Text style={{ textAlign: 'center' }}>Later</Text>
+              <Text style={{ textAlign: 'center', color: c.tint }}>Later</Text>
             </Pressable>
           )}
         </View>

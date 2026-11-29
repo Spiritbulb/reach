@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   },
   splashOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#208AEF',
+    backgroundColor: '#208AEF', // brand splash blue from the Expo template; unreferenced by the router, theme-independent
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,
