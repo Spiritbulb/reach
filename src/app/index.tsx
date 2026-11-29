@@ -5,16 +5,19 @@ import { Button, DarkScope, Field, space, Text, useColors } from '@/ui';
 import { Image as ExpoImage } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 // The hero is a photo under a dark scrim and the logo is white, so Landing is dark in both themes.
+// The status bar entry only while focused: React Native keeps the most recently mounted one in
+// force, so an always-mounted entry here would stay light on screens pushed above Landing.
 export default function Landing() {
+  const focused = useIsFocused();
   return (
     <DarkScope>
-      <StatusBar style="light" />
+      {focused && <StatusBar style="light" />}
       <LandingScreen />
     </DarkScope>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { onSessionChange } from './auth';
 import { ManagedStore, ReachAPI } from './reach';
 
 // Stores this account owns or administers, shared by the seller tabs so the list is fetched once.
@@ -30,7 +31,8 @@ function reload(): Promise<void> {
   return p;
 }
 
-/** Forgets the managed stores (sign-out), so the next account on this phone starts clean. */
+/** Forgets the managed stores, so the next account on this phone starts clean. Runs on every
+ * sign-in and sign-out (onSessionChange). */
 export function resetStoreRole(): void {
   generation++;
   managed = [];
@@ -38,6 +40,7 @@ export function resetStoreRole(): void {
   inflight = null;
   listeners.forEach((l) => l());
 }
+onSessionChange(resetStoreRole);
 
 function subscribe(l: () => void) {
   listeners.add(l);

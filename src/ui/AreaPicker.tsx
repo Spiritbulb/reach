@@ -83,8 +83,13 @@ export function AreaPicker({
         </Pressable>
       </Section>
 
-      <FormSheet visible={open} title={sheetTitle} onClose={close}>
+      {/* Several areas: each tap applies at once, so there is nothing to cancel. */}
+      <FormSheet visible={open} title={sheetTitle} onClose={close} closeLabel={multiple ? 'Done' : 'Cancel'}>
         <Field label="Search areas" value={q} onChangeText={setQ} autoCorrect={false} autoCapitalize="none" returnKeyType="search" />
+        {/* The caller's note (e.g. a limit) here too, so it is seen while choosing. */}
+        {footer ? (
+          <Text variant="footnote" tone="secondary" style={{ marginTop: -space.xs, marginBottom: space.md, marginHorizontal: space.xs }}>{footer}</Text>
+        ) : null}
         {groups.map(({ town, children }) => (
           <Section key={town.id} title={town.name}>
             {town.id !== exclude ? (

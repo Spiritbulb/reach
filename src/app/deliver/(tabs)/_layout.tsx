@@ -1,8 +1,17 @@
 import { useStoreRole } from '@/lib/useStoreRole';
 import { useToDeliverCount } from '@/lib/toDeliverCount';
+import { useReportTabBarHeight } from '@/lib/tabBarHeight';
 import { useColors } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router/js-tabs';
+import { Tabs, useBottomTabBarHeight } from 'expo-router/js-tabs';
+import type { ReactNode } from 'react';
+
+// Rendered inside each tab screen (where the tab bar height is known) to share it with the offline
+// pill, which lives outside the tab navigator.
+function ReportTabBarHeight({ children }: { children: ReactNode }) {
+  useReportTabBarHeight(useBottomTabBarHeight());
+  return children;
+}
 
 // The seller side: Orders, Products, Store (owners only) and Account. Detail screens are pushed over
 // these by the stack in ../_layout.tsx.
@@ -12,6 +21,7 @@ export default function SellerTabs() {
   const toDeliver = useToDeliverCount();
   return (
     <Tabs
+      screenLayout={({ children }) => <ReportTabBarHeight>{children}</ReportTabBarHeight>}
       screenOptions={{
         headerStyle: { backgroundColor: color.bg },
         headerTintColor: color.tint,

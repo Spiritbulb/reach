@@ -20,3 +20,9 @@ export function parseAuthCallback(url: string): { ticket: string } | { error: st
   if (error) return { error };
   return null;
 }
+
+/** What a failed ticket redeem means to the person: a busy or broken server vs a used or expired link. */
+export function redeemErrorMessage(status: number): string {
+  if (status === 429 || status >= 500) return "Couldn't finish signing in. Try again.";
+  return 'That link has expired. Please try again.';
+}

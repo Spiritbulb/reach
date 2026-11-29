@@ -278,8 +278,11 @@ export function Segmented<T extends string>({
 }) {
   const color = useColors();
   const styles = useStyles();
+  // Light mode uses the iOS look (grey track, white chip with a hairline edge): the dark-mode pairing
+  // (white track, light grey chip) is only ~1.27:1 in light and the choice is hard to see.
+  const isLight = useTheme().scheme === 'light';
   return (
-    <View style={styles.segmented} accessibilityRole="tablist">
+    <View style={[styles.segmented, isLight && styles.segmentedLight]} accessibilityRole="tablist">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -290,7 +293,7 @@ export function Segmented<T extends string>({
             onPress={() => {
               onChange(o.value);
             }}
-            style={[styles.segment, active && styles.segmentActive]}
+            style={[styles.segment, active && (isLight ? styles.segmentActiveLight : styles.segmentActive)]}
           >
             <RNText style={[font.footnote, { fontWeight: '600', color: active ? color.label : color.secondary }]}>{o.label}</RNText>
           </Pressable>
@@ -396,6 +399,13 @@ const makeStyles = (color: Palette) =>
     segmented: { flexDirection: 'row', backgroundColor: color.surface, borderRadius: radius.md, padding: 3 },
     segment: { flex: 1, minHeight: 34, borderRadius: radius.sm + 1, alignItems: 'center', justifyContent: 'center' },
     segmentActive: { backgroundColor: color.surfaceRaised },
+    segmentedLight: { backgroundColor: color.surfaceRaised },
+    segmentActiveLight: {
+      backgroundColor: color.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: color.separator,
+      boxShadow: '0 1px 2px rgba(0,0,0,0.12)',
+    },
     center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xxl, paddingVertical: 64 },
   });
 

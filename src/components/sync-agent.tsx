@@ -4,10 +4,11 @@ import { net, useOnline } from '@/lib/offline/net';
 import { ensureChannels } from '@/lib/push'; // also sets how pushes show while the app is open
 import { routeForPush } from '@/lib/push-route';
 import { syncOutbox } from '@/lib/reach';
+import { isSellerTabRoute, useTabBarHeight } from '@/lib/tabBarHeight';
 import { space, Text, useColors } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -61,17 +62,29 @@ export function SyncAgent({ ready }: { ready: boolean }) {
   return <OfflinePill />;
 }
 
-/** A small note above the bottom edge while offline, so saved data is never mistaken for live. */
+/** Default tab bar height (49) plus the bottom inset, until a tab screen has measured the real one. */
+const FALLBACK_TAB_BAR = 49;
+
+/**
+ * A small note above the bottom edge while offline, so saved data is never mistaken for live. On
+ * the seller tabs it sits above the tab bar instead of over it. Buyer screens have no tab bar.
+ */
 function OfflinePill() {
   const color = useColors();
   const online = useOnline();
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
+  const measured = useTabBarHeight();
   if (online) return null;
+  // The measured height already includes the bottom inset.
+  const bottom = isSellerTabRoute(pathname)
+    ? (measured || FALLBACK_TAB_BAR + insets.bottom) + space.sm
+    : insets.bottom + space.md;
   return (
     <View
       pointerEvents="none"
       accessibilityLiveRegion="polite"
-      style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + space.md, alignItems: 'center' }}
+      style={{ position: 'absolute', left: 0, right: 0, bottom, alignItems: 'center' }}
     >
       <View
         style={{

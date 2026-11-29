@@ -154,7 +154,8 @@ export default function EditProduct() {
               <Image source={{ uri }} style={{ width: 104, height: 104, borderRadius: radius.md, backgroundColor: color.surfaceRaised }} contentFit="cover" accessibilityLabel={`Photo ${i + 1}`} />
               {i === 0 ? (
                 <View style={{ position: 'absolute', left: 6, bottom: 6, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 }}>
-                  <Text variant="caption">Cover</Text>
+                  {/* White on a dark scrim, in both themes. */}
+                  <Text variant="caption" style={{ color: '#fff' }}>Cover</Text>
                 </View>
               ) : null}
               <Pressable

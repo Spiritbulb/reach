@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
-import { parseAuthCallback, toBase64Url } from '@/lib/pkce';
+import { parseAuthCallback, redeemErrorMessage, toBase64Url } from '@/lib/pkce';
 import { offlineStore } from '@/lib/offline/store';
 import { shopperSignOut } from '@/lib/shopper-auth';
 
@@ -10,10 +10,29 @@ type Session = {
   refreshToken: string;
 };
 
+// Module-level state that belongs to one account (seller tabs' store role, the Orders badge)
+// subscribes here and resets whenever a session starts or ends, whichever screen caused it. A
+// listener instead of imports: those modules reach auth.ts through api.ts, so importing them back
+// would be a cycle.
+const sessionListeners = new Set<() => void>();
+
+/** Runs `listener` on every sign-in and sign-out. Returns an unsubscribe function. */
+export function onSessionChange(listener: () => void): () => void {
+  sessionListeners.add(listener);
+  return () => {
+    sessionListeners.delete(listener);
+  };
+}
+
+function sessionChanged(): void {
+  sessionListeners.forEach((l) => l());
+}
+
 /** A new sign-in: forget whatever the last account had saved for offline use. */
 async function saveSession(session: Session): Promise<Session> {
   await offlineStore.clearResponses();
   await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
+  sessionChanged();
   return session;
 }
 
@@ -50,12 +69,18 @@ export async function signInWithSpiritbulb(): Promise<Session | null> {
     );
   }
 
-  const redeemRes = await fetch(`${MCLOUD_ORIGIN}/api/mobile/auth/handoff/redeem`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ticket: callback.ticket, verifier }),
-  });
-  if (!redeemRes.ok) throw new Error('That link has expired. Please try again.');
+  let redeemRes: Response;
+  try {
+    redeemRes = await fetch(`${MCLOUD_ORIGIN}/api/mobile/auth/handoff/redeem`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticket: callback.ticket, verifier }),
+    });
+  } catch {
+    // fetch rejects (TypeError) only when the request never got an answer.
+    throw new Error("Couldn't finish signing in. Check your connection and try again.");
+  }
+  if (!redeemRes.ok) throw new Error(redeemErrorMessage(redeemRes.status));
   const { accessToken, refreshToken } = await redeemRes.json();
 
   return saveSession({ accessToken, refreshToken });
@@ -132,6 +157,7 @@ async function refresh(refreshToken: string): Promise<string | null> {
     // The server says this session is over (revoked, expired, already used): sign in again.
     await SecureStore.deleteItemAsync(SESSION_KEY);
     await offlineStore.clearResponses();
+    sessionChanged();
     return null;
   }
   // Anything else (5xx, 429) is the server's problem, not the session's: keep it and retry later.
@@ -167,4 +193,5 @@ export async function signOut(): Promise<void> {
     offlineStore.clearAll(),
     ...[SESSION_KEY, 'reach_role', 'reach_courier_session'].map((k) => SecureStore.deleteItemAsync(k).catch(() => {})),
   ]);
+  sessionChanged();
 }
