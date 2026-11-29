@@ -48,3 +48,23 @@ export async function uploadStoreLogo(params: { storeId: string; localUri: strin
   if (!body?.url) throw new Error('Upload succeeded but no logo address came back.');
   return body.url as string;
 }
+
+/** Uploads the signed-in person's profile photo; the server also saves it to their profile. Returns its public URL. */
+export async function uploadProfilePhoto(params: { localUri: string; mimeType?: string | null }): Promise<string> {
+  const token = await getValidAccessToken();
+  if (!token) throw new Error('Please sign in again.');
+
+  const type = params.mimeType || 'image/jpeg';
+  const form = new FormData();
+  form.append('file', { uri: params.localUri, name: `avatar.${type.split('/')[1] ?? 'jpg'}`, type } as unknown as Blob);
+
+  const res = await fetch(`${ORIGIN}/api/mobile/reach/me/avatar`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` }, // no Content-Type: fetch sets the multipart boundary
+    body: form,
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error ?? `Upload failed (${res.status})`);
+  if (!body?.avatarUrl) throw new Error('Upload succeeded but no photo address came back.');
+  return body.avatarUrl as string;
+}

@@ -238,7 +238,19 @@ export function syncOutbox(): Promise<void> {
 // The server returns data already shaped like the types above (camelCase,
 // buyerPrice computed server-side), and works out the vendor from the token,
 // so vendorId / storeId args are kept only so existing screens don't break.
+export type ReachProfile = { name: string | null; avatarUrl: string | null; email: string; marketingOptOut: boolean };
+
 export const ReachAPI = {
+  async getProfile(): Promise<ReachProfile> {
+    const { profile } = await api<{ profile: ReachProfile }>('/reach/me/profile');
+    return profile;
+  },
+
+  async updateProfile(p: Partial<{ name: string | null; marketingOptOut: boolean }>): Promise<ReachProfile> {
+    const { profile } = await api<{ profile: ReachProfile }>('/reach/me/profile', { method: 'PATCH', body: JSON.stringify(p) });
+    return profile;
+  },
+
   // ---- buyer ----
   // Only stores that deliver to `areaId` (and are approved) come back.
   async getProducts(areaId?: string | null): Promise<Product[]> {

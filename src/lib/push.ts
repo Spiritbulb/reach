@@ -61,7 +61,7 @@ export async function registerForPush(): Promise<PushResult> {
     // /api/mobile/push-token is the shared endpoint; api() adds origin and bearer token.
     const res = await api<{ ok: boolean }>('/push-token', {
       method: 'POST',
-      body: JSON.stringify({ token, platform: Platform.OS }),
+      body: JSON.stringify({ token, platform: Platform.OS, app: 'reach' }),
     });
     return res.ok === true ? 'ok' : 'error';
   } catch {
