@@ -69,7 +69,7 @@ export default function AccountTab() {
 
       <Section title="Notifications">
         <Row title="New orders and payouts" subtitle="Always on. Change sound or silence them in phone settings." chevron onPress={() => Linking.openSettings().catch(() => {})} />
-        <Row title="News and offers" last right={<Switch value={!optOut} onValueChange={toggleNews} trackColor={{ true: color.tint }} accessibilityLabel="News and offers" />} />
+        <Row title="News and offers" last right={<Switch value={profile ? !optOut : false} disabled={!profile} onValueChange={toggleNews} trackColor={{ true: color.tint }} accessibilityLabel="News and offers" />} />
       </Section>
 
       <Section>
