@@ -5,6 +5,7 @@ import { fetchMe } from '@/lib/role';
 import { Row, Section, space, useColors } from '@/ui';
 import { confirmSignOut, SUPPORT_URL } from '@/ui/AccountButton';
 import { ProductImage } from '@/ui/ProductImage';
+import { ThemeSection } from '@/ui/ThemeSection';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Linking, ScrollView, Switch, View } from 'react-native';
@@ -72,6 +73,8 @@ export default function AccountTab() {
         <Row title="New orders and payouts" subtitle="Always on. Change sound or silence them in phone settings." chevron onPress={() => Linking.openSettings().catch(() => {})} />
         <Row title="News and offers" last right={<Switch value={profile ? !optOut : false} disabled={!profile} onValueChange={toggleNews} trackColor={{ true: color.tint }} accessibilityLabel="News and offers" />} />
       </Section>
+
+      <ThemeSection />
 
       <Section>
         <Row title="Contact support" onPress={() => Linking.openURL(SUPPORT_URL).catch(() => {})} last={!isAdmin} />

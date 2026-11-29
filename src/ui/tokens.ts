@@ -3,13 +3,9 @@
 // with Reach's gold as the single accent. Secondary text is #9a9aa0 on #000: about 7:1, readable
 // outdoors (the old #525256 was 2.4:1).
 import { Platform, TextStyle } from 'react-native';
-import { dark } from './palettes';
 
 export { dark, light } from './palettes';
 export type { Palette } from './palettes';
-
-/** Static dark palette. Transitional: screens move to `useColors()` and this goes away. */
-export const color = dark;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;

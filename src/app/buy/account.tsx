@@ -3,6 +3,7 @@ import { orderStatusLabel } from '@/lib/order-status';
 import { normalizeKenyanPhone } from '@/lib/phone';
 import { ReachAPI, ShopOrder, ShopperProfile } from '@/lib/reach';
 import { Banner, Button, EmptyState, ErrorState, Field, kes, ListSkeleton, Pill, Refresh, Row, Section, space, Text, useColors } from '@/ui';
+import { ThemeSection } from '@/ui/ThemeSection';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Linking, Platform, ScrollView } from 'react-native';
@@ -138,6 +139,8 @@ export default function ShopperAccount() {
           />
           <Button title="Save" onPress={save} loading={saving} disabled={!canSave} />
         </Section>
+
+        <ThemeSection />
 
         <Button title="Contact support" variant="secondary" onPress={() => Linking.openURL(SUPPORT_URL).catch(() => {})} />
         <Button title="Sign out" variant="plain" onPress={confirmSignOut} style={{ marginTop: space.md }} />

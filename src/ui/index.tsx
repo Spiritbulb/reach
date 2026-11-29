@@ -18,7 +18,7 @@ import {
 import { useColors, useTheme } from './theme';
 import { font, FontVariant, HIT, Palette, radius, space } from './tokens';
 
-export { color, font, HIT, kes, radius, space } from './tokens';
+export { font, HIT, kes, radius, space } from './tokens';
 export { DarkScope, useColors, useTheme } from './theme';
 export { haptic } from './haptics';
 export { Refresh } from './Refresh';
