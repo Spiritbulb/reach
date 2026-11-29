@@ -19,7 +19,7 @@ export default function StoreKeyGate() {
 
   useEffect(() => {
     SecureStore.getItemAsync(SESSION_KEY).then((raw) => {
-      if (raw) router.replace('/deliver/dashboard');
+      if (raw) router.replace('/deliver/orders');
     });
   }, [router]);
 
@@ -35,7 +35,7 @@ export default function StoreKeyGate() {
       await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
       await SecureStore.setItemAsync('reach_role', 'rch-vendor');
       haptic.success();
-      router.replace('/deliver/dashboard');
+      router.replace('/deliver/orders');
     } catch (e) {
       haptic.error();
       setError(e instanceof Error ? e.message : 'Could not check that key. Try again.');

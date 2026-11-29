@@ -6,3 +6,9 @@ export function normalizeKenyanPhone(input: string): string | null {
   else if (/^[71]\d{8}$/.test(d)) d = '0' + d;
   return /^0[71]\d{8}$/.test(d) ? d : null;
 }
+/** "0712345678" (or any form normalizeKenyanPhone takes) as "07••• ••678", for showing a payout number. */
+export function maskKenyanPhone(input: string): string {
+  const local = normalizeKenyanPhone(input) ?? input.replace(/\s/g, '');
+  if (local.length < 6) return local;
+  return `${local.slice(0, 2)}••• ••${local.slice(-3)}`;
+}

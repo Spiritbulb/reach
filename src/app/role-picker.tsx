@@ -96,7 +96,7 @@ export default function RolePicker() {
       )}
       {me.role === 'rch-vendor' && (
         <Section>
-          <Row title="My store" subtitle="Orders, products and payouts" left={<Text variant="title2">🏪</Text>} chevron onPress={() => go('rch-vendor', '/deliver/dashboard')} />
+          <Row title="My store" subtitle="Orders, products and payouts" left={<Text variant="title2">🏪</Text>} chevron onPress={() => go('rch-vendor', '/deliver/orders')} />
           <Row title="Add or switch store" subtitle="Create a store or list another one you own" left={<Text variant="title2">➕</Text>} chevron last onPress={() => router.push('/sell/start')} />
         </Section>
       )}

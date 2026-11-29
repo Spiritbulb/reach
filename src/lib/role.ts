@@ -26,19 +26,19 @@ const SHOPPER_SIGN_IN = '/shop-auth/sign-in?moved=1';
 
 /** Where each remembered role lands. 'admin' is the Reach admin view (platform admins only). */
 export const ROLE_ROUTES: Record<string, string> = {
-  'rch-vendor': '/deliver/dashboard',
+  'rch-vendor': '/deliver/orders',
   'rch-customer': SHOPPER_SIGN_IN,
   admin: '/admin',
 };
 
 export const ROLE_ROUTE_KEYS: Record<'rch-customer' | 'rch-vendor', string> = {
   'rch-customer': SHOPPER_SIGN_IN,
-  'rch-vendor': '/deliver/dashboard',
+  'rch-vendor': '/deliver/orders',
 };
 
 export function routeForRole(role: Role) {
   if (role === 'rch-customer') return SHOPPER_SIGN_IN;
-  if (role === 'rch-vendor') return '/deliver/dashboard';
+  if (role === 'rch-vendor') return '/deliver/orders';
   return '/role-picker'; // whatever your picker route is
 }
 

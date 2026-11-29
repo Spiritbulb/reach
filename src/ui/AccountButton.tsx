@@ -9,6 +9,21 @@ import { color, HIT } from './index';
 
 const SUPPORT_URL = 'https://wa.me/thatbush';
 
+type Router = ReturnType<typeof useRouter>;
+
+async function signOutAndLeave(router: Router) {
+  await signOut();
+  router.replace('/');
+}
+
+/** Asks before signing out, then returns to Landing. */
+export function confirmSignOut(router: Router) {
+  Alert.alert('Sign out?', undefined, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Sign out', style: 'destructive', onPress: () => signOutAndLeave(router) },
+  ]);
+}
+
 /** The "account" control in a screen header: support, switch what you are doing, and sign out. */
 export function AccountButton() {
   const router = useRouter();
@@ -37,10 +52,7 @@ export function AccountButton() {
       {
         text: 'Sign out',
         style: 'destructive' as const,
-        onPress: async () => {
-          await signOut();
-          router.replace('/');
-        },
+        onPress: () => signOutAndLeave(router),
       },
       { text: 'Cancel', style: 'cancel' as const },
     ]);

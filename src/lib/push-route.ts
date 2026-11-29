@@ -2,9 +2,9 @@
 // any push may also carry `data.path`, an in-app route such as "/buy/store/mama-mboga", which wins.
 // Unknown pushes just open the app where it was.
 const BY_TYPE: Record<string, string> = {
-  order: '/deliver/dashboard', // a paid order to deliver
-  listing: '/deliver/dashboard', // approved / sent back / paused: the dashboard banner explains
-  payout: '/deliver/dashboard', // earnings are on the dashboard
+  order: '/deliver/orders', // a paid order to deliver
+  listing: '/deliver/orders', // approved / sent back / paused: the Orders banner explains
+  payout: '/deliver/orders', // Payouts are on the Orders tab
   review: '/admin/stores', // a store asked to be listed
 };
 

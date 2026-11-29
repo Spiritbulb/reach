@@ -22,13 +22,13 @@ const STATUS: Record<string, string> = {
   draft: 'Not listed',
 };
 
-/** Remember the vendor session the dashboard expects, then open it. */
+/** Remember the vendor session the Orders tab expects, then open it. */
 async function openDashboard(router: ReturnType<typeof useRouter>) {
   const vendor = await ReachAPI.getVendorProfile();
   if (!vendor) throw new Error('Could not open your store. Try again.');
   await SecureStore.setItemAsync('reach_courier_session', JSON.stringify({ vendorId: vendor.id, vendorName: vendor.name, label: vendor.name }));
   await SecureStore.setItemAsync('reach_role', 'rch-vendor');
-  router.replace('/deliver/dashboard');
+  router.replace('/deliver/orders');
 }
 
 export default function SellStart() {

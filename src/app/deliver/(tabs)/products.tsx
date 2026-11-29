@@ -1,9 +1,11 @@
 import { ReachAPI, VendorProduct } from '@/lib/reach';
+import { useStoreRole } from '@/lib/useStoreRole';
 import { color, EmptyState, ErrorState, HIT, kes, ListSkeleton, Pill, radius, Refresh, space, Text } from '@/ui';
 import { ProductImage } from '@/ui/ProductImage';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 
 export default function VendorProducts() {
@@ -12,13 +14,7 @@ export default function VendorProducts() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   // Owners add products here; key-joined staff edit the ones the store has.
-  const [owner, setOwner] = useState(false);
-
-  useEffect(() => {
-    ReachAPI.vendorStores()
-      .then((list) => setOwner(list.some((s) => s.current)))
-      .catch(() => {});
-  }, []);
+  const { owner } = useStoreRole();
 
   const load = useCallback(async () => {
     try {
@@ -46,7 +42,7 @@ export default function VendorProducts() {
 
   return (
     <>
-      <Stack.Screen
+      <Tabs.Screen
         options={{
           headerRight: owner
             ? () => (
