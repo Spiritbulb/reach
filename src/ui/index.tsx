@@ -53,7 +53,7 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
   const styles = useStyles();
   const inactive = disabled || loading;
   const fill =
-    variant === 'primary' ? color.tint : variant === 'secondary' ? color.surfaceRaised : variant === 'light' ? color.label : variant === 'destructive' ? color.dangerSoft : 'transparent';
+    variant === 'primary' ? color.tintFill : variant === 'secondary' ? color.surfaceRaised : variant === 'light' ? color.label : variant === 'destructive' ? color.dangerSoft : 'transparent';
   const text = variant === 'light' ? color.bg : variant === 'primary' ? color.onTint : variant === 'destructive' ? color.danger : variant === 'plain' ? color.tint : color.label;
   return (
     <Pressable

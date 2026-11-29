@@ -21,7 +21,7 @@ export function CartBar() {
           router.push('/buy/cart');
         }}
         style={({ pressed }) => ({
-          backgroundColor: color.tint,
+          backgroundColor: color.tintFill,
           borderRadius: radius.lg,
           paddingVertical: space.md + 2,
           paddingHorizontal: space.lg,

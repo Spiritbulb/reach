@@ -37,7 +37,7 @@ function ProductRow({ product, onOpen, onAdd, qtyInCart }: { product: Product; o
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Add ${product.name} to cart`}
-          style={({ pressed }) => ({ minWidth: 44, minHeight: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: qtyInCart ? color.tint : color.tintSoft, opacity: pressed ? 0.7 : 1 })}
+          style={({ pressed }) => ({ minWidth: 44, minHeight: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: qtyInCart ? color.tintFill : color.tintSoft, opacity: pressed ? 0.7 : 1 })}
         >
           {qtyInCart ? <Text variant="headline" style={{ color: color.onTint }}>{qtyInCart}</Text> : <Ionicons name="add" size={24} color={color.tint} />}
         </Pressable>

@@ -11,6 +11,7 @@ export const dark = {
   tertiary: '#636366',
   separator: 'rgba(255,255,255,0.12)',
   tint: '#d6bd3e', // Reach gold: actions and selection
+  tintFill: '#d6bd3e', // gold as a FILL carrying onTint (buttons, badges); `tint` is for text and icons
   onTint: '#1a1500', // text on a gold fill
   tintSoft: 'rgba(214,189,62,0.16)',
   danger: '#ff453a',
@@ -32,6 +33,7 @@ export const light: Palette = {
   tertiary: '#8e8e93',
   separator: 'rgba(0,0,0,0.12)',
   tint: '#735f00', // darkened gold: 6.24:1 on white, 4.59:1 as Pill text on tintSoft over bg
+  tintFill: '#d6bd3e', // bright gold fill: onTint on it is 9.74:1 (tint #735f00 would be 2.92:1)
   onTint: '#1a1500',
   tintSoft: 'rgba(115,95,0,0.14)',
   danger: '#bb0016',

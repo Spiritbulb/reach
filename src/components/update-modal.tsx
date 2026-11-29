@@ -49,7 +49,7 @@ export default function UpdateModal({ force = false }: { force?: boolean }) {
           </Text>
           <Pressable
             onPress={() => Updates.reloadAsync()}
-            style={{ backgroundColor: c.tint, padding: 14, borderRadius: 10 }}
+            style={{ backgroundColor: c.tintFill, padding: 14, borderRadius: 10 }}
           >
             <Text style={{ color: c.onTint, textAlign: 'center' }}>Restart now</Text>
           </Pressable>

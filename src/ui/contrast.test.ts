@@ -50,6 +50,11 @@ test('light secondary text reads on raised surfaces and soft fills', () => {
   }
 });
 
+test('onTint reads on the gold fill in both palettes', () => {
+  assert.ok(contrastRatio(dark.onTint, dark.tintFill) >= 4.5);
+  assert.ok(contrastRatio(light.onTint, light.tintFill) >= 4.5);
+});
+
 test('light tint reads as text on white and bg', () => {
   assert.ok(contrastRatio(light.tint, light.bg) >= 4.5);
 });
