@@ -4,7 +4,8 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
 import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, color, haptic, radius, space, Text } from './index';
+import { Button, haptic, radius, space, Text } from './index';
+import { dark } from './tokens';
 
 /** Full-screen QR scanner for store keys. Calls onKey once with the key found, then closes. */
 export function KeyScanner({ visible, onClose, onKey }: { visible: boolean; onClose: () => void; onKey: (key: string) => void }) {
@@ -27,14 +28,15 @@ export function KeyScanner({ visible, onClose, onKey }: { visible: boolean; onCl
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose} onShow={() => { handled.current = false; setHint(null); }}>
-      <View style={{ flex: 1, backgroundColor: '#000' }}>
+      {/* The camera view is black in both themes, so this modal always uses the dark palette. */}
+      <View style={{ flex: 1, backgroundColor: dark.bg }}>
         {permission?.granted ? (
           <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={onScanned} />
         ) : (
           <SafeAreaView style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl }}>
-            <Ionicons name="camera-outline" size={48} color={color.secondary} />
-            <Text variant="title2" style={{ marginTop: space.md, textAlign: 'center' }}>Camera access needed</Text>
-            <Text variant="body" tone="secondary" style={{ marginTop: space.sm, textAlign: 'center' }}>
+            <Ionicons name="camera-outline" size={48} color={dark.secondary} />
+            <Text variant="title2" style={{ marginTop: space.md, textAlign: 'center', color: dark.label }}>Camera access needed</Text>
+            <Text variant="body" style={{ marginTop: space.sm, textAlign: 'center', color: dark.secondary }}>
               Reach uses the camera only to read your store’s QR code.
             </Text>
             {permission?.canAskAgain === false ? (
@@ -47,8 +49,8 @@ export function KeyScanner({ visible, onClose, onKey }: { visible: boolean; onCl
 
         {permission?.granted && (
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-            <View style={{ width: 240, height: 240, borderRadius: radius.lg, borderWidth: 3, borderColor: color.tint }} />
-            <Text variant="callout" style={{ marginTop: space.lg, textAlign: 'center', paddingHorizontal: space.xl }}>
+            <View style={{ width: 240, height: 240, borderRadius: radius.lg, borderWidth: 3, borderColor: dark.tint }} />
+            <Text variant="callout" style={{ marginTop: space.lg, textAlign: 'center', paddingHorizontal: space.xl, color: dark.label }}>
               {hint ?? 'Point at the QR code on your store’s Reach page'}
             </Text>
           </View>

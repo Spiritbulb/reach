@@ -1,12 +1,13 @@
 import { useStoreRole } from '@/lib/useStoreRole';
 import { useToDeliverCount } from '@/lib/toDeliverCount';
-import { color } from '@/ui';
+import { useColors } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router/js-tabs';
 
 // The seller side: Orders, Products, Store (owners only) and Account. Detail screens are pushed over
 // these by the stack in ../_layout.tsx.
 export default function SellerTabs() {
+  const color = useColors();
   const { owner } = useStoreRole();
   const toDeliver = useToDeliverCount();
   return (

@@ -1,7 +1,7 @@
 import { getValidAccessToken } from '@/lib/auth';
 import { normalizeKenyanPhone } from '@/lib/phone';
-import { Button, color, Field, space, Text } from '@/ui';
-import { stackScreen } from '@/ui/nav';
+import { Button, Field, space, Text, useColors } from '@/ui';
+import { useNav } from '@/ui/nav';
 import { Stack, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useRef, useState } from 'react';
@@ -10,6 +10,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, TextInput } from 'react-nat
 const MCLOUD_ORIGIN = 'https://mcloud.co.ke';
 
 export default function BuyerOnboarding() {
+  const color = useColors();
+  const { stackScreen } = useNav();
   const router = useRouter();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');

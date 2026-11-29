@@ -1,9 +1,10 @@
 import { AreaProvider } from '@/lib/area';
 import { CartProvider } from '@/lib/CartContext';
-import { largeTitle, stackScreen } from '@/ui/nav';
+import { useNav } from '@/ui/nav';
 import { Stack } from 'expo-router';
 
 export default function BuyLayout() {
+  const { largeTitle, stackScreen } = useNav();
   return (
     <AreaProvider>
       <CartProvider>

@@ -1,7 +1,7 @@
 import Svg, { Path } from 'react-native-svg';
 import PATHS from './lotus-paths.json';
 
-// Product colours from the Spiritbulb site tokens.
+// Brand colours, deliberately literal: the Spiritbulb product petals look the same in light and dark.
 const PETALS = [
   { id: 'core', color: '#bd8e2d' },
   { id: 'nuru', color: '#14b8a6' },

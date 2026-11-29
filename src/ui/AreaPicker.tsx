@@ -4,7 +4,7 @@ import { Area } from '@/lib/reach';
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Button, color, Field, radius, Row, Section, space, Text } from './index';
+import { Button, Field, radius, Row, Section, space, Text, useColors } from './index';
 import { FormSheet } from './FormSheet';
 
 /**
@@ -28,6 +28,7 @@ export function AreaPicker({
   title?: string;
   footer?: string;
 }) {
+  const color = useColors();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const groups = useMemo(() => groupAreas(areas, q, exclude), [areas, q, exclude]);

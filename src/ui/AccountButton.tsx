@@ -7,7 +7,7 @@ import { fetchMe } from '@/lib/role';
 import { getShopperAccessToken } from '@/lib/shopper-auth';
 import { resetToDeliverCount } from '@/lib/toDeliverCount';
 import { resetStoreRole } from '@/lib/useStoreRole';
-import { color, HIT } from './index';
+import { HIT, useColors } from './index';
 
 export const SUPPORT_URL = 'https://wa.me/thatbush';
 
@@ -31,6 +31,7 @@ export function confirmSignOut(router: Router) {
 
 /** The "account" control in a screen header: support, switch what you are doing, and sign out. */
 export function AccountButton() {
+  const color = useColors();
   const router = useRouter();
   // Only platform admins can move between roles (they hold the admin view plus their own role); for
   // everyone else the account has one Reach role, enforced by the server.

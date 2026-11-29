@@ -2,10 +2,11 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '@/lib/CartContext';
-import { color, kes, radius, space, Text } from './index';
+import { kes, radius, space, Text, useColors } from './index';
 
 /** Floating "View cart" bar, like the App Store's purchase bar: visible only when the cart has items. */
 export function CartBar() {
+  const color = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { cart, count } = useCart();

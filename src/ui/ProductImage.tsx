@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleProp, View, ViewStyle } from 'react-native';
-import { color, radius, Text } from './index';
+import { radius, Text, useColors } from './index';
 
 /** A product photo that degrades to the product's initial instead of a broken-image box. */
 export function ProductImage({ uri, name, size, style }: { uri?: string | null; name: string; size?: number; style?: StyleProp<ViewStyle> }) {
+  const color = useColors();
   const [failed, setFailed] = useState(false);
   const box: ViewStyle = {
     ...(size ? { width: size, height: size } : { width: '100%', aspectRatio: 1 }),

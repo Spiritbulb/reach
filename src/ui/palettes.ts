@@ -1,7 +1,7 @@
 // Reach colour palettes. Import-free (no react-native) so Node tests can load it; tokens.ts re-exports.
 // Dark follows Apple's dark system colours with Reach's gold as the single accent. Secondary text is
-// #9a9aa0 on #000: about 7:1, readable outdoors. Light keeps the same keys; its gold is darkened so
-// text and icons in the accent reach 4.5:1 on white (see contrast.test.ts).
+// #9a9aa0 on #000: about 7:1, readable outdoors. Light keeps the same keys; its accent and status
+// colours are darkened so small (12 px) Pill/Banner text reaches 4.5:1 on its soft fill (see contrast.test.ts).
 export const dark = {
   bg: '#000000', // screen background
   surface: '#1c1c1e', // grouped list rows, cards
@@ -28,16 +28,16 @@ export const light: Palette = {
   surface: '#ffffff',
   surfaceRaised: '#e5e5ea',
   label: '#000000',
-  secondary: '#6c6c70',
+  secondary: '#5c5c61', // 5.30:1 on surfaceRaised, 4.59:1 on the darkest soft fill
   tertiary: '#8e8e93',
   separator: 'rgba(0,0,0,0.12)',
-  tint: '#8a7200', // darkened gold: 4.68:1 on white
+  tint: '#735f00', // darkened gold: 6.24:1 on white, 4.59:1 as Pill text on tintSoft over bg
   onTint: '#1a1500',
-  tintSoft: 'rgba(138,114,0,0.14)',
-  danger: '#d70015',
-  dangerSoft: 'rgba(215,0,21,0.14)',
-  success: '#248a3d',
-  successSoft: 'rgba(36,138,61,0.14)',
-  warning: '#c93400',
-  warningSoft: 'rgba(201,52,0,0.14)',
+  tintSoft: 'rgba(115,95,0,0.14)',
+  danger: '#bb0016',
+  dangerSoft: 'rgba(187,0,22,0.14)',
+  success: '#176b2d',
+  successSoft: 'rgba(23,107,45,0.14)',
+  warning: '#a82a00',
+  warningSoft: 'rgba(168,42,0,0.14)',
 };

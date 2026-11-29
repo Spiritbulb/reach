@@ -12,7 +12,7 @@ import UpdateModal from '@/components/update-modal';
 import { getSession, getValidAccessToken } from '@/lib/auth';
 import { hasStoredShopperSession } from '@/lib/shopper-auth';
 import { ROLE_ROUTES } from '@/lib/role';
-import { stackScreen } from '@/ui/nav';
+import { useNav } from '@/ui/nav';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -30,6 +30,7 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const colors = useColors();
+  const { stackScreen } = useNav();
   const { scheme } = useTheme();
   // Re-skin the navigation container in place; the navigator is never keyed on the scheme, so a
   // switch redraws without dropping the person back to the first screen.

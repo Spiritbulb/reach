@@ -1,7 +1,7 @@
 // Reach UI kit. Small on purpose: every screen is built from these, so spacing, touch targets,
 // feedback and states are consistent and fixed in one place.
 import { Ionicons } from '@expo/vector-icons';
-import { forwardRef, ReactNode, useEffect, useRef } from 'react';
+import { forwardRef, ReactNode, useEffect, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -15,9 +15,11 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { color, font, FontVariant, HIT, radius, space } from './tokens';
+import { useColors, useTheme } from './theme';
+import { font, FontVariant, HIT, Palette, radius, space } from './tokens';
 
 export { color, font, HIT, kes, radius, space } from './tokens';
+export { useColors, useTheme } from './theme';
 export { haptic } from './haptics';
 export { Refresh } from './Refresh';
 
@@ -28,8 +30,8 @@ export function Text({
   style,
   ...rest
 }: TextProps & { variant?: FontVariant; tone?: 'label' | 'secondary' | 'tertiary' | 'tint' | 'danger' | 'success' | 'warning' }) {
-  const c = tone === 'label' ? color.label : tone === 'secondary' ? color.secondary : tone === 'tertiary' ? color.tertiary : color[tone];
-  return <RNText {...rest} style={[font[variant], { color: c }, style]} />;
+  const c = useColors();
+  return <RNText {...rest} style={[font[variant], { color: c[tone] }, style]} />;
 }
 
 // ---------------------------------------------------------------- Button
@@ -47,10 +49,12 @@ type ButtonProps = {
 };
 
 export function Button({ title, onPress, variant = 'primary', loading, disabled, icon, leading, compact, style }: ButtonProps) {
+  const color = useColors();
+  const styles = useStyles();
   const inactive = disabled || loading;
   const fill =
     variant === 'primary' ? color.tint : variant === 'secondary' ? color.surfaceRaised : variant === 'light' ? color.label : variant === 'destructive' ? color.dangerSoft : 'transparent';
-  const text = variant === 'light' ? '#000000' : variant === 'primary' ? color.onTint : variant === 'destructive' ? color.danger : variant === 'plain' ? color.tint : color.label;
+  const text = variant === 'light' ? color.bg : variant === 'primary' ? color.onTint : variant === 'destructive' ? color.danger : variant === 'plain' ? color.tint : color.label;
   return (
     <Pressable
       accessibilityRole="button"
@@ -80,6 +84,7 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
 
 // ---------------------------------------------------------------- Inset grouped list
 export function Section({ title, footer, children, style }: { title?: string; footer?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
   return (
     <View style={[{ marginBottom: space.xl }, style]}>
       {title ? (
@@ -120,6 +125,8 @@ export function Row({
   last?: boolean;
   selected?: boolean;
 }) {
+  const color = useColors();
+  const styles = useStyles();
   const body = (
     <View style={styles.row}>
       {left ? <View style={{ marginRight: space.md }}>{left}</View> : null}
@@ -168,6 +175,9 @@ export const Field = forwardRef<
   TextInput,
   TextInputProps & { label: string; error?: string | null; hint?: string }
 >(function Field({ label, error, hint, style, ...rest }, ref) {
+  const color = useColors();
+  const styles = useStyles();
+  const { scheme } = useTheme();
   return (
     <View style={{ marginBottom: space.lg }}>
       <Text variant="footnote" tone="secondary" style={{ marginBottom: space.xs, marginLeft: space.xs }}>
@@ -178,7 +188,7 @@ export const Field = forwardRef<
         accessibilityLabel={label}
         placeholderTextColor={color.tertiary}
         selectionColor={color.tint}
-        keyboardAppearance="dark"
+        keyboardAppearance={scheme}
         {...rest}
         style={[styles.input, error ? { borderColor: color.danger } : null, style]}
       />
@@ -197,16 +207,18 @@ export const Field = forwardRef<
 
 // ---------------------------------------------------------------- Pill / Banner
 export type Tone = 'neutral' | 'tint' | 'success' | 'warning' | 'danger';
-const toneColors: Record<Tone, { bg: string; fg: string }> = {
+const toneColors = (color: Palette): Record<Tone, { bg: string; fg: string }> => ({
   neutral: { bg: color.surfaceRaised, fg: color.secondary },
   tint: { bg: color.tintSoft, fg: color.tint },
   success: { bg: color.successSoft, fg: color.success },
   warning: { bg: color.warningSoft, fg: color.warning },
   danger: { bg: color.dangerSoft, fg: color.danger },
-};
+});
 
 export function Pill({ label, tone = 'neutral' }: { label: string; tone?: Tone }) {
-  const t = toneColors[tone];
+  const color = useColors();
+  const styles = useStyles();
+  const t = toneColors(color)[tone];
   return (
     <View style={[styles.pill, { backgroundColor: t.bg }]}>
       <RNText style={[font.caption, { color: t.fg, fontWeight: '600' }]}>{label}</RNText>
@@ -227,7 +239,9 @@ export function Banner({
   body?: string;
   action?: { label: string; onPress: () => void };
 }) {
-  const t = toneColors[tone];
+  const color = useColors();
+  const styles = useStyles();
+  const t = toneColors(color)[tone];
   return (
     <View style={[styles.banner, { backgroundColor: t.bg }]} accessibilityRole="summary">
       {icon ? <Ionicons name={icon} size={22} color={t.fg} style={{ marginRight: space.md, marginTop: 1 }} /> : null}
@@ -262,6 +276,8 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (v: T) => void;
 }) {
+  const color = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.segmented} accessibilityRole="tablist">
       {options.map((o) => {
@@ -296,6 +312,8 @@ export function EmptyState({
   body?: string;
   action?: { label: string; onPress: () => void };
 }) {
+  const color = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.center}>
       <Ionicons name={icon} size={44} color={color.tertiary} />
@@ -318,6 +336,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 
 /** A pulsing placeholder block, so lists show their shape while loading instead of a lone spinner. */
 export function Skeleton({ height = 16, width = '100%', style }: { height?: number; width?: number | `${number}%`; style?: StyleProp<ViewStyle> }) {
+  const color = useColors();
   const o = useRef(new Animated.Value(0.4)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -333,6 +352,7 @@ export function Skeleton({ height = 16, width = '100%', style }: { height?: numb
 }
 
 export function ListSkeleton({ rows = 5 }: { rows?: number }) {
+  const styles = useStyles();
   return (
     <View style={{ paddingHorizontal: space.lg }}>
       {Array.from({ length: rows }).map((_, i) => (
@@ -345,35 +365,41 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
   );
 }
 
-const styles = StyleSheet.create({
-  button: {
-    minHeight: 50,
-    borderRadius: radius.md,
-    paddingHorizontal: space.xl,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonCompact: { minHeight: HIT, paddingHorizontal: space.lg },
-  sectionTitle: { marginLeft: space.lg + space.xs, marginBottom: space.sm, letterSpacing: 0.4 },
-  sectionFooter: { marginHorizontal: space.lg + space.xs, marginTop: space.sm },
-  group: { backgroundColor: color.surface, borderRadius: radius.lg, overflow: 'hidden' },
-  row: { minHeight: HIT + 6, paddingHorizontal: space.lg, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center' },
-  rowSeparator: { height: StyleSheet.hairlineWidth, backgroundColor: color.separator, marginLeft: space.lg },
-  input: {
-    minHeight: 50,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    backgroundColor: color.surface,
-    color: color.label,
-    paddingHorizontal: space.lg,
-    fontSize: 17,
-  },
-  pill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
-  banner: { flexDirection: 'row', borderRadius: radius.lg, padding: space.lg, marginBottom: space.xl },
-  segmented: { flexDirection: 'row', backgroundColor: color.surface, borderRadius: radius.md, padding: 3 },
-  segment: { flex: 1, minHeight: 34, borderRadius: radius.sm + 1, alignItems: 'center', justifyContent: 'center' },
-  segmentActive: { backgroundColor: color.surfaceRaised },
-  center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xxl, paddingVertical: 64 },
-});
+const makeStyles = (color: Palette) =>
+  StyleSheet.create({
+    button: {
+      minHeight: 50,
+      borderRadius: radius.md,
+      paddingHorizontal: space.xl,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    buttonCompact: { minHeight: HIT, paddingHorizontal: space.lg },
+    sectionTitle: { marginLeft: space.lg + space.xs, marginBottom: space.sm, letterSpacing: 0.4 },
+    sectionFooter: { marginHorizontal: space.lg + space.xs, marginTop: space.sm },
+    group: { backgroundColor: color.surface, borderRadius: radius.lg, overflow: 'hidden' },
+    row: { minHeight: HIT + 6, paddingHorizontal: space.lg, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center' },
+    rowSeparator: { height: StyleSheet.hairlineWidth, backgroundColor: color.separator, marginLeft: space.lg },
+    input: {
+      minHeight: 50,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: 'transparent',
+      backgroundColor: color.surface,
+      color: color.label,
+      paddingHorizontal: space.lg,
+      fontSize: 17,
+    },
+    pill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+    banner: { flexDirection: 'row', borderRadius: radius.lg, padding: space.lg, marginBottom: space.xl },
+    segmented: { flexDirection: 'row', backgroundColor: color.surface, borderRadius: radius.md, padding: 3 },
+    segment: { flex: 1, minHeight: 34, borderRadius: radius.sm + 1, alignItems: 'center', justifyContent: 'center' },
+    segmentActive: { backgroundColor: color.surfaceRaised },
+    center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xxl, paddingVertical: 64 },
+  });
+
+function useStyles() {
+  const c = useColors();
+  return useMemo(() => makeStyles(c), [c]);
+}

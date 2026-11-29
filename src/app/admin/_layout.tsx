@@ -1,7 +1,8 @@
-import { largeTitle, stackScreen } from '@/ui/nav';
+import { useNav } from '@/ui/nav';
 import { Stack } from 'expo-router';
 
 export default function AdminLayout() {
+  const { largeTitle, stackScreen } = useNav();
   return (
     <Stack screenOptions={stackScreen}>
       <Stack.Screen name="index" options={{ ...largeTitle, title: 'Reach admin', headerBackVisible: false }} />
