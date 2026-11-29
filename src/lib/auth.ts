@@ -1,6 +1,7 @@
-import * as Linking from 'expo-linking';
+import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
+import { parseAuthCallback, toBase64Url } from '@/lib/pkce';
 import { offlineStore } from '@/lib/offline/store';
 import { shopperSignOut } from '@/lib/shopper-auth';
 
@@ -19,41 +20,51 @@ async function saveSession(session: Session): Promise<Session> {
 const MCLOUD_ORIGIN = 'https://mcloud.co.ke';
 const SESSION_KEY = 'reach_session'; // stores { accessToken, refreshToken }
 
-export async function signInWithGoogle(): Promise<Session> {
-  // 1. Ask mcloud for the WorkOS authorization URL
-  const startRes = await fetch(`${MCLOUD_ORIGIN}/api/mobile/auth/google/start`, { method: 'POST' });
-  if (!startRes.ok) throw new Error('Could not start Google sign-in');
-  const { url } = await startRes.json();
+const SPIRITBULB_LOGIN = 'https://spiritb.uk/go/reach';
+const CALLBACK_URL = 'reach://auth-callback';
 
-  // 2. Open it in a real browser context, wait for the reach:// redirect
-  const redirectUri = Linking.createURL('auth-callback'); // reach://auth-callback
-  const result = await WebBrowser.openAuthSessionAsync(url, redirectUri);
+/** Sign in through spiritb.uk. Resolves null when the person closes the browser without finishing. */
+export async function signInWithSpiritbulb(): Promise<Session | null> {
+  // PKCE: only this app instance holds the verifier, so a ticket intercepted on the way back is useless.
+  const verifier = toBase64Url(bytesToBase64(Crypto.getRandomBytes(32)));
+  const challenge = toBase64Url(
+    await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, {
+      encoding: Crypto.CryptoEncoding.BASE64,
+    }),
+  );
 
-  if (result.type !== 'success' || !result.url) {
-    throw new Error('Sign-in was cancelled');
+  const result = await WebBrowser.openAuthSessionAsync(
+    `${SPIRITBULB_LOGIN}?challenge=${challenge}`,
+    CALLBACK_URL,
+    { preferEphemeralSession: true },
+  );
+  if (result.type !== 'success') return null;
+
+  const callback = parseAuthCallback(result.url);
+  if (!callback) throw new Error("Couldn't finish signing in. Try again.");
+  if ('error' in callback) {
+    throw new Error(
+      callback.error === 'google_failed'
+        ? "Google sign-in didn't finish. Try again."
+        : "Couldn't finish signing in. Try again.",
+    );
   }
 
-  return handleAuthCallbackUrl(result.url);
-}
-
-export async function handleAuthCallbackUrl(url: string): Promise<Session> {
-  const { queryParams } = Linking.parse(url);
-  const error = queryParams?.error as string | undefined;
-  const ticket = queryParams?.ticket as string | undefined;
-
-  if (error) throw new Error(error);
-  if (!ticket) throw new Error('Missing ticket in callback');
-
-  // 3. Redeem the ticket for the real token pair
-  const redeemRes = await fetch(`${MCLOUD_ORIGIN}/api/mobile/auth/google/redeem`, {
+  const redeemRes = await fetch(`${MCLOUD_ORIGIN}/api/mobile/auth/handoff/redeem`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ticket }),
+    body: JSON.stringify({ ticket: callback.ticket, verifier }),
   });
   if (!redeemRes.ok) throw new Error('That link has expired. Please try again.');
   const { accessToken, refreshToken } = await redeemRes.json();
 
   return saveSession({ accessToken, refreshToken });
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
 }
 
 export async function signInWithSpecialAccess(

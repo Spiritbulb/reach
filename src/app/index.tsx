@@ -1,11 +1,12 @@
-import { getSession, signInWithGoogle, signInWithSpecialAccess } from '@/lib/auth';
+import { getSession, signInWithSpiritbulb, signInWithSpecialAccess } from '@/lib/auth';
 import { hasStoredShopperSession } from '@/lib/shopper-auth';
+import { Lotus } from '@/ui/Lotus';
 import { Button, color, Field, space, Text } from '@/ui';
 import { Image as ExpoImage } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function Landing() {
@@ -53,12 +54,10 @@ export default function Landing() {
     setError(null);
     setLoading(true);
     try {
-      await signInWithGoogle();
-      router.replace('/role-picker');
+      const session = await signInWithSpiritbulb();
+      if (session) router.replace('/role-picker'); // null: they closed the browser, show nothing
     } catch (e: unknown) {
-      if (!(e instanceof Error) || e.message !== 'Sign-in was cancelled') {
-        setError('Something went wrong. Try again.');
-      }
+      Alert.alert('Sign-in', e instanceof Error ? e.message : "Couldn't finish signing in. Try again.");
     } finally {
       setLoading(false);
     }
@@ -97,16 +96,12 @@ export default function Landing() {
                 <>
                   <Button title="Start shopping" icon="bag-handle-outline" onPress={() => router.push('/shop-auth/sign-in')} disabled={loading} variant="light" />
                   <Button
-                    title="Sell on Reach"
-                    icon="logo-google"
+                    title="Sign in with Spiritbulb"
+                    leading={<Lotus size={22} />}
                     onPress={onContinue}
                     loading={loading}
-                    variant="secondary"
                     style={{ marginTop: space.md }}
                   />
-                  <Text variant="footnote" tone="secondary" style={styles.hint}>
-                    Sellers sign in with Google.
-                  </Text>
                   {error ? <Text variant="footnote" tone="danger" style={styles.error}>{error}</Text> : null}
                   <Pressable
                     accessibilityRole="button"

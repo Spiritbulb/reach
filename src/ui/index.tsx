@@ -40,11 +40,13 @@ type ButtonProps = {
   loading?: boolean;
   disabled?: boolean;
   icon?: keyof typeof Ionicons.glyphMap;
+  /** Custom leading element (e.g. a logo); replaces `icon`. */
+  leading?: ReactNode;
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ title, onPress, variant = 'primary', loading, disabled, icon, compact, style }: ButtonProps) {
+export function Button({ title, onPress, variant = 'primary', loading, disabled, icon, leading, compact, style }: ButtonProps) {
   const inactive = disabled || loading;
   const fill =
     variant === 'primary' ? color.tint : variant === 'secondary' ? color.surfaceRaised : variant === 'light' ? color.label : variant === 'destructive' ? color.dangerSoft : 'transparent';
@@ -68,7 +70,7 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
         <ActivityIndicator color={text} />
       ) : (
         <>
-          {icon && <Ionicons name={icon} size={18} color={text} style={{ marginRight: 6 }} />}
+          {leading ? <View style={{ marginRight: 8 }}>{leading}</View> : icon && <Ionicons name={icon} size={18} color={text} style={{ marginRight: 6 }} />}
           <RNText style={[font.headline, { color: text }]}>{title}</RNText>
         </>
       )}

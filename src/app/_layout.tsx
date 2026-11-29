@@ -7,11 +7,10 @@ SplashScreen.preventAutoHideAsync();
 WebBrowser.maybeCompleteAuthSession();
 
 import UpdateModal from '@/components/update-modal';
-import { getSession, getValidAccessToken, handleAuthCallbackUrl } from '@/lib/auth';
+import { getSession, getValidAccessToken } from '@/lib/auth';
 import { hasStoredShopperSession } from '@/lib/shopper-auth';
 import { ROLE_ROUTES } from '@/lib/role';
 import { stackScreen } from '@/ui/nav';
-import * as Linking from 'expo-linking';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState } from 'react';
 
@@ -61,26 +60,11 @@ export default function RootLayout() {
       }
     }
 
-    const onUrl = async (url: string) => {
-      if (!url.includes('auth-callback')) return;
-      try {
-        await handleAuthCallbackUrl(url);
-        router.replace('/role-picker');
-      } catch {
-        router.replace('/');
-      } finally {
-        finish();
-      }
-    };
-
     (async () => {
       try {
-        const url = await Linking.getInitialURL();
-        if (url && url.includes('auth-callback')) {
-          await onUrl(url);
-        } else {
-          await checkExistingSession();
-        }
+        // A reach://auth-callback launch (Android killed the app mid-sign-in) carries a ticket we
+        // cannot redeem without the in-memory PKCE verifier: open normally, which lands on Landing.
+        await checkExistingSession();
       } catch {
         // fall through to Landing
       } finally {
@@ -88,10 +72,8 @@ export default function RootLayout() {
       }
     })();
 
-    const sub = Linking.addEventListener('url', ({ url }) => onUrl(url));
     return () => {
       clearTimeout(safety);
-      sub.remove();
     };
   }, [ready]);
 

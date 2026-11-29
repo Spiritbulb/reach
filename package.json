@@ -12,6 +12,7 @@
     "expo-camera": "~57.0.6",
     "expo-clipboard": "~57.0.2",
     "expo-constants": "~57.0.19",
+    "expo-crypto": "~57.0.4",
     "expo-dev-client": "~57.0.22",
     "expo-device": "~57.0.2",
     "expo-font": "~57.0.4",
@@ -59,6 +60,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "test": "node --test --experimental-strip-types \"src/**/*.test.ts\"",
     "build:prod": "npx eas-cli build -p android --profile production",
     "build:dev": "npx eas-cli build -p android --profile development",
     "update": "npx eas-cli update --branch production --environment production --message \"new stuff\""
