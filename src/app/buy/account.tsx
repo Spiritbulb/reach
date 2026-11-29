@@ -126,19 +126,24 @@ export default function ShopperAccount() {
           )}
         </Section>
 
-        <Section title="Your details" footer="We use this number for M-Pesa payments.">
-          <Field label="Name" value={name} onChangeText={setName} autoComplete="name" textContentType="name" />
-          <Field
-            label="M-Pesa number"
-            value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-            autoComplete="tel"
-            textContentType="telephoneNumber"
-            error={phoneError}
-          />
-          <Button title="Save" onPress={save} loading={saving} disabled={!canSave} />
-        </Section>
+        {/* Fields sit on the screen background (like Edit profile), not inside the padding-less grouped card. */}
+        <Text variant="footnote" tone="secondary" style={{ marginLeft: space.lg + space.xs, marginBottom: space.sm, letterSpacing: 0.4 }}>
+          YOUR DETAILS
+        </Text>
+        <Field label="Name" value={name} onChangeText={setName} autoComplete="name" textContentType="name" />
+        <Field
+          label="M-Pesa number"
+          value={phone}
+          onChangeText={setPhone}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          textContentType="telephoneNumber"
+          error={phoneError}
+        />
+        <Button title="Save" onPress={save} loading={saving} disabled={!canSave} />
+        <Text variant="footnote" tone="secondary" style={{ marginHorizontal: space.lg + space.xs, marginTop: space.sm, marginBottom: space.xl }}>
+          We use this number for M-Pesa payments.
+        </Text>
 
         <ThemeSection />
 

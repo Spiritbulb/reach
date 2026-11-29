@@ -209,7 +209,7 @@ export const Field = forwardRef<
 export type Tone = 'neutral' | 'tint' | 'success' | 'warning' | 'danger';
 const toneColors = (color: Palette): Record<Tone, { bg: string; fg: string }> => ({
   neutral: { bg: color.surfaceRaised, fg: color.secondary },
-  tint: { bg: color.tintSoft, fg: color.tint },
+  tint: { bg: color.tintSoft, fg: color.tintOnSoft },
   success: { bg: color.successSoft, fg: color.success },
   warning: { bg: color.warningSoft, fg: color.warning },
   danger: { bg: color.dangerSoft, fg: color.danger },

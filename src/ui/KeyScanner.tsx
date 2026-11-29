@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
 import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Button, haptic, radius, space, Text } from './index';
 import { dark } from './tokens';
 
@@ -29,6 +29,7 @@ export function KeyScanner({ visible, onClose, onKey }: { visible: boolean; onCl
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose} onShow={() => { handled.current = false; setHint(null); }}>
       {/* The camera view is black in both themes, so this modal always uses the dark palette. */}
+      <SafeAreaProvider>
       <View style={{ flex: 1, backgroundColor: dark.bg }}>
         {permission?.granted ? (
           <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={onScanned} />
@@ -62,6 +63,7 @@ export function KeyScanner({ visible, onClose, onKey }: { visible: boolean; onCl
           </Pressable>
         </SafeAreaView>
       </View>
+      </SafeAreaProvider>
     </Modal>
   );
 }

@@ -38,7 +38,8 @@ for (const tone of ['tint', 'success', 'warning', 'danger'] as const) {
   test(`light ${tone} Pill text reads on its soft fill`, () => {
     for (const surface of [light.surface, light.bg]) {
       const fill = over(light[`${tone}Soft` as const], surface);
-      assert.ok(contrastRatio(light[tone], fill) >= 4.5, `${tone} on ${fill}`);
+      const fg = tone === 'tint' ? light.tintOnSoft : light[tone]; // tint text on its own soft fill is too weak; Pill uses tintOnSoft
+      assert.ok(contrastRatio(fg, fill) >= 4.5, `${tone} on ${fill}`);
     }
   });
 }

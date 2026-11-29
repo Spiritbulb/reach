@@ -14,6 +14,7 @@ export const dark = {
   tintFill: '#d6bd3e', // gold as a FILL carrying onTint (buttons, badges); `tint` is for text and icons
   onTint: '#1a1500', // text on a gold fill
   tintSoft: 'rgba(214,189,62,0.16)',
+  tintOnSoft: '#d6bd3e', // text on tintSoft (Pill/Banner); same as tint in dark
   danger: '#ff453a',
   dangerSoft: 'rgba(255,69,58,0.16)',
   success: '#30d158',
@@ -32,10 +33,11 @@ export const light: Palette = {
   secondary: '#5c5c61', // 5.30:1 on surfaceRaised, 4.59:1 on the darkest soft fill
   tertiary: '#8e8e93',
   separator: 'rgba(0,0,0,0.12)',
-  tint: '#735f00', // darkened gold: 6.24:1 on white, 4.59:1 as Pill text on tintSoft over bg
-  tintFill: '#d6bd3e', // bright gold fill: onTint on it is 9.74:1 (tint #735f00 would be 2.92:1)
+  tint: '#b45309', // deep amber: 5.02:1 on white (text, icons, links); see contrast.test.ts for Pill text
+  tintFill: '#d6bd3e', // bright gold fill: onTint on it is 9.74:1 (tint #b45309 would be 3.0:1 or less)
   onTint: '#1a1500',
-  tintSoft: 'rgba(115,95,0,0.14)',
+  tintSoft: 'rgba(180,83,9,0.14)',
+  tintOnSoft: '#9a4507', // deeper amber for 12 px Pill/Banner text: 4.85:1 on tintSoft over bg (tint itself is 3.75:1)
   danger: '#bb0016',
   dangerSoft: 'rgba(187,0,22,0.14)',
   success: '#176b2d',
