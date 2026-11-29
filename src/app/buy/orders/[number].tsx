@@ -1,12 +1,13 @@
 import { orderStatusLabel } from '@/lib/order-status';
 import { ReachAPI, ShopOrder } from '@/lib/reach';
-import { color, ErrorState, kes, ListSkeleton, Pill, Row, Section, space, Text } from '@/ui';
+import { ErrorState, kes, ListSkeleton, Pill, Row, Section, space, Text, useColors } from '@/ui';
 import { ProductImage } from '@/ui/ProductImage';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 export default function ShopperOrder() {
+  const color = useColors();
   const { number } = useLocalSearchParams<{ number: string }>();
   const [order, setOrder] = useState<ShopOrder | null>(null);
   const [error, setError] = useState<string | null>(null);

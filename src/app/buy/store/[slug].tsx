@@ -3,7 +3,7 @@ import { productCache } from '@/lib/productCache';
 import { Product, ReachAPI, ShopStore } from '@/lib/reach';
 import { CartBar } from '@/ui/CartBar';
 import { ProductImage } from '@/ui/ProductImage';
-import { color, EmptyState, ErrorState, haptic, kes, ListSkeleton, radius, space, Text } from '@/ui';
+import { EmptyState, ErrorState, haptic, kes, ListSkeleton, radius, space, Text, useColors, useTheme } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -25,6 +25,7 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 function Chip({ label, active, accent, onPress }: { label: string; active: boolean; accent: string; onPress: () => void }) {
+  const color = useColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -39,6 +40,7 @@ function Chip({ label, active, accent, onPress }: { label: string; active: boole
         opacity: pressed ? 0.7 : 1,
       })}
     >
+      {/* White on the store's own accent colour: the accent is merchant-chosen, not themed. */}
       <Text variant="subhead" style={{ color: active ? '#fff' : color.label }}>
         {label}
       </Text>
@@ -84,6 +86,7 @@ function ProductCard({ product, width, accent, qtyInCart, onOpen, onAdd }: {
               opacity: pressed ? 0.7 : 1,
             })}
           >
+            {/* White on the store's own accent colour (merchant-chosen, not themed). */}
             {qtyInCart ? <Text variant="headline" style={{ color: '#fff' }}>{qtyInCart}</Text> : <Ionicons name="add" size={22} color="#fff" />}
           </Pressable>
         )}
@@ -99,6 +102,8 @@ function ProductCard({ product, width, accent, qtyInCart, onOpen, onAdd }: {
 }
 
 export default function StorePage() {
+  const color = useColors();
+  const { scheme } = useTheme();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -187,7 +192,7 @@ export default function StorePage() {
           placeholder={`Search ${store.name}`}
           placeholderTextColor={color.tertiary}
           selectionColor={accent}
-          keyboardAppearance="dark"
+          keyboardAppearance={scheme}
           returnKeyType="search"
           autoCorrect={false}
           accessibilityLabel={`Search ${store.name}`}

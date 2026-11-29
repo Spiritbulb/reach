@@ -2,7 +2,7 @@ import { signOut } from '@/lib/auth';
 import { orderStatusLabel } from '@/lib/order-status';
 import { normalizeKenyanPhone } from '@/lib/phone';
 import { ReachAPI, ShopOrder, ShopperProfile } from '@/lib/reach';
-import { Banner, Button, color, EmptyState, ErrorState, Field, kes, ListSkeleton, Pill, Refresh, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, EmptyState, ErrorState, Field, kes, ListSkeleton, Pill, Refresh, Row, Section, space, Text, useColors } from '@/ui';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Linking, Platform, ScrollView } from 'react-native';
@@ -10,6 +10,7 @@ import { Alert, KeyboardAvoidingView, Linking, Platform, ScrollView } from 'reac
 const SUPPORT_URL = 'https://wa.me/thatbush';
 
 export default function ShopperAccount() {
+  const color = useColors();
   const router = useRouter();
   const [me, setMe] = useState<ShopperProfile | null>(null);
   const [orders, setOrders] = useState<ShopOrder[] | null>(null);

@@ -2,7 +2,7 @@ import { useArea } from '@/lib/area';
 import { useCart } from '@/lib/CartContext';
 import { normalizeKenyanPhone } from '@/lib/phone';
 import { ReachAPI } from '@/lib/reach';
-import { Banner, Button, color, EmptyState, Field, haptic, kes, radius, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, EmptyState, Field, haptic, kes, radius, Row, Section, space, Text, useColors } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
@@ -28,6 +28,7 @@ const FAIL_MESSAGES: Record<string, string> = {
 };
 
 export default function Cart() {
+  const color = useColors();
   const router = useRouter();
   const { cart, setCartLine, clearCart } = useCart();
   const { selected, label } = useArea();

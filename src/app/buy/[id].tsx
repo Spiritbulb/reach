@@ -2,7 +2,7 @@ import { useCart } from '@/lib/CartContext';
 import { productCache } from '@/lib/productCache';
 import { AccountButton } from '@/ui/AccountButton';
 import { CartBar } from '@/ui/CartBar';
-import { Button, color, EmptyState, haptic, kes, radius, space, Text } from '@/ui';
+import { Button, EmptyState, haptic, kes, radius, space, Text, useColors } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 export default function ProductPage() {
+  const color = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -59,9 +60,10 @@ export default function ProductPage() {
             </View>
           )}
           {images.length > 1 && (
+            // Page dots sit on the photo, so they stay white in both themes.
             <View style={{ position: 'absolute', bottom: space.md, alignSelf: 'center', flexDirection: 'row', gap: 6 }}>
               {images.map((_, i) => (
-                <View key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: i === page ? color.label : 'rgba(255,255,255,0.35)' }} />
+                <View key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: i === page ? '#ffffff' : 'rgba(255,255,255,0.35)' }} />
               ))}
             </View>
           )}

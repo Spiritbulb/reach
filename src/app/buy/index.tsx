@@ -5,7 +5,7 @@ import { Product, ReachAPI } from '@/lib/reach';
 import { AccountButton } from '@/ui/AccountButton';
 import { CartBar } from '@/ui/CartBar';
 import { ProductImage } from '@/ui/ProductImage';
-import { color, EmptyState, ErrorState, haptic, kes, ListSkeleton, radius, Refresh, space, Text } from '@/ui';
+import { EmptyState, ErrorState, haptic, kes, ListSkeleton, radius, Refresh, space, Text, useColors } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -14,6 +14,7 @@ import { Pressable, SectionList, View } from 'react-native';
 type VendorSection = { vendorId: string; title: string; storeSlug: string | null; data: Product[] };
 
 function ProductRow({ product, onOpen, onAdd, qtyInCart }: { product: Product; onOpen: () => void; onAdd: () => void; qtyInCart: number }) {
+  const color = useColors();
   const soldOut = !product.inStock;
   return (
     <Pressable
@@ -46,6 +47,7 @@ function ProductRow({ product, onOpen, onAdd, qtyInCart }: { product: Product; o
 }
 
 export default function Browse() {
+  const color = useColors();
   const router = useRouter();
   const { selected, label, loading: areaLoading, error: areaError, reload: reloadAreas } = useArea();
   const { cart, addToCart } = useCart();

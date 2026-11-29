@@ -1,7 +1,7 @@
 import { useArea } from '@/lib/area';
 import { groupAreas } from '@/lib/area-groups';
 import { Area } from '@/lib/reach';
-import { Banner, Button, color, ErrorState, Field, ListSkeleton, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, ErrorState, Field, ListSkeleton, Row, Section, space, Text, useColors } from '@/ui';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 /** Where am I shopping from? Stores are shown by what delivers to this area. */
 export default function ChooseArea() {
+  const color = useColors();
   const router = useRouter();
   const { areas, loading, error, selected, choose, reload, suggestFromLocation } = useArea();
   const [locating, setLocating] = useState(false);
