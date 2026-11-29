@@ -1,6 +1,6 @@
 import { signOut } from '@/lib/auth';
 import { fetchMe, Me, ROLE_ROUTE_KEYS } from '@/lib/role';
-import { Banner, Button, color, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, Row, Section, space, Text, useColors, useTheme } from '@/ui';
 import { Image as ExpoImage } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
@@ -11,6 +11,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 const BACKGROUND = require('@/assets/images/hero-bg-2.jpg');
 
 export default function RolePicker() {
+  const color = useColors();
+  const { scheme } = useTheme();
   const router = useRouter();
   const { switch: switching } = useLocalSearchParams<{ switch?: string }>();
   const [me, setMe] = useState<Me | null>(null);
@@ -116,7 +118,7 @@ export default function RolePicker() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
-      <ExpoImage source={BACKGROUND} contentFit="cover" style={[StyleSheet.absoluteFill, { opacity: 0.35 }]} />
+      <ExpoImage source={BACKGROUND} contentFit="cover" style={[StyleSheet.absoluteFill, { opacity: scheme === 'dark' ? 0.35 : 0.12 }]} />
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
         {body}
       </SafeAreaView>

@@ -1,11 +1,12 @@
 import { shopperSignUp } from '@/lib/shopper-auth';
-import { Banner, Button, color, Field, space, Text } from '@/ui';
+import { Banner, Button, Field, space, Text, useColors } from '@/ui';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput } from 'react-native';
 import { enterShop } from '@/lib/shop-session';
 
 export default function ShopperSignUp() {
+  const color = useColors();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

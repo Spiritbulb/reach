@@ -1,5 +1,5 @@
 import { Finance, FinanceVendor, ReachAPI } from '@/lib/reach';
-import { Banner, Button, color, EmptyState, ErrorState, Field, haptic, kes, ListSkeleton, Refresh, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, EmptyState, ErrorState, Field, haptic, kes, ListSkeleton, Refresh, Row, Section, space, Text, useColors } from '@/ui';
 import { FormSheet } from '@/ui/FormSheet';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from 'expo-router';
@@ -7,6 +7,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Linking, ScrollView } from 'react-native';
 
 export default function AdminMoney() {
+  const color = useColors();
   const [data, setData] = useState<Finance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);

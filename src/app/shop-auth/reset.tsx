@@ -1,10 +1,11 @@
 import { shopperResetPassword } from '@/lib/shopper-auth';
-import { Button, color, Field, space, Text } from '@/ui';
+import { Button, Field, space, Text, useColors } from '@/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 
 export default function ShopperReset() {
+  const color = useColors();
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(params.email ?? '');

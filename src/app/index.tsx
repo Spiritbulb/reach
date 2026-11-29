@@ -1,15 +1,27 @@
 import { getSession, signInWithSpiritbulb, signInWithSpecialAccess } from '@/lib/auth';
 import { hasStoredShopperSession } from '@/lib/shopper-auth';
 import { Lotus } from '@/ui/Lotus';
-import { Button, color, Field, space, Text } from '@/ui';
+import { Button, DarkScope, Field, space, Text, useColors } from '@/ui';
 import { Image as ExpoImage } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+// The hero is a photo under a dark scrim and the logo is white, so Landing is dark in both themes.
 export default function Landing() {
+  return (
+    <DarkScope>
+      <StatusBar style="light" />
+      <LandingScreen />
+    </DarkScope>
+  );
+}
+
+function LandingScreen() {
+  const color = useColors();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

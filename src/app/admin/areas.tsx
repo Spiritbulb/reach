@@ -1,5 +1,5 @@
 import { Area, ReachAPI } from '@/lib/reach';
-import { Button, color, EmptyState, ErrorState, Field, ListSkeleton, Pill, Refresh, Row, Section, space, Text } from '@/ui';
+import { Button, EmptyState, ErrorState, Field, ListSkeleton, Pill, Refresh, Row, Section, space, Text, useColors } from '@/ui';
 import { FormSheet } from '@/ui/FormSheet';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
@@ -9,6 +9,7 @@ import { Alert, ScrollView, Switch } from 'react-native';
 type Draft = { parent: Area | null; name: string; lat: string; lng: string };
 
 export default function AdminAreas() {
+  const color = useColors();
   const [areas, setAreas] = useState<Area[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);

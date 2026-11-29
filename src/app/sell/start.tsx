@@ -2,7 +2,7 @@ import { normalizeKenyanPhone } from '@/lib/phone';
 import { ManagedStore, ReachAPI } from '@/lib/reach';
 import { useAreaList } from '@/lib/useAreaList';
 import { AreaPicker } from '@/ui/AreaPicker';
-import { Banner, Button, color, ErrorState, Field, haptic, ListSkeleton, Pill, Row, Section, Segmented, space, Text } from '@/ui';
+import { Banner, Button, ErrorState, Field, haptic, ListSkeleton, Pill, Row, Section, Segmented, space, Text, useColors } from '@/ui';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState } from 'react';
@@ -32,6 +32,7 @@ async function openDashboard(router: ReturnType<typeof useRouter>) {
 }
 
 export default function SellStart() {
+  const color = useColors();
   const router = useRouter();
   const { areas, error: areasError } = useAreaList();
   const [stores, setStores] = useState<ManagedStore[] | null>(null);

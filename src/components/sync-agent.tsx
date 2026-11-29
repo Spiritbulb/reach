@@ -4,7 +4,7 @@ import { net, useOnline } from '@/lib/offline/net';
 import { ensureChannels } from '@/lib/push'; // also sets how pushes show while the app is open
 import { routeForPush } from '@/lib/push-route';
 import { syncOutbox } from '@/lib/reach';
-import { color, space, Text } from '@/ui';
+import { space, Text, useColors } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
@@ -63,6 +63,7 @@ export function SyncAgent({ ready }: { ready: boolean }) {
 
 /** A small note above the bottom edge while offline, so saved data is never mistaken for live. */
 function OfflinePill() {
+  const color = useColors();
   const online = useOnline();
   const insets = useSafeAreaInsets();
   if (online) return null;

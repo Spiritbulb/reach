@@ -59,3 +59,13 @@ export function useTheme(): { pref: ThemePref; scheme: Scheme; setPref: (p: Them
   const { pref, scheme, setPref } = useContext(ThemeContext);
   return { pref, scheme, setPref };
 }
+
+/**
+ * Renders its children with the dark palette whatever the user's choice. For screens that sit on a
+ * photo or the camera, where the surface is dark in both themes (the Landing hero, the QR scanner).
+ */
+export function DarkScope({ children }: { children: ReactNode }) {
+  const outer = useContext(ThemeContext);
+  const value = useMemo<ThemeValue>(() => ({ ...outer, scheme: 'dark', colors: dark }), [outer]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}

@@ -1,5 +1,5 @@
 import { AdminVendor, ReachAPI } from '@/lib/reach';
-import { color, EmptyState, ErrorState, ListSkeleton, Pill, Refresh, Row, Section, Segmented, space } from '@/ui';
+import { EmptyState, ErrorState, ListSkeleton, Pill, Refresh, Row, Section, Segmented, space, useColors } from '@/ui';
 import { approvalPill } from '@/ui/approval';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -8,6 +8,7 @@ import { ScrollView, View } from 'react-native';
 type Filter = 'pending' | 'live' | 'other';
 
 export default function AdminStores() {
+  const color = useColors();
   const router = useRouter();
   const [vendors, setVendors] = useState<AdminVendor[] | null>(null);
   const [error, setError] = useState<string | null>(null);

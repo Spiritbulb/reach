@@ -1,6 +1,6 @@
 import { useAreaList } from '@/lib/useAreaList';
 import { AdminVendor, ReachAPI } from '@/lib/reach';
-import { Banner, Button, color, ErrorState, Field, haptic, ListSkeleton, Pill, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, ErrorState, Field, haptic, ListSkeleton, Pill, Row, Section, space, Text, useColors } from '@/ui';
 import { approvalPill } from '@/ui/approval';
 import { FormSheet } from '@/ui/FormSheet';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -10,6 +10,7 @@ import { Alert, Linking, ScrollView, View } from 'react-native';
 type Sheet = null | 'reject' | 'suspend' | 'area';
 
 export default function AdminStore() {
+  const color = useColors();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { areas } = useAreaList();

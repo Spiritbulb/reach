@@ -2,12 +2,13 @@ import { AdminVendor, Finance, ReachAPI } from '@/lib/reach';
 import { useDataChanged } from '@/lib/offline/events';
 import { usePushPrompt } from '@/lib/usePushPrompt';
 import { AccountButton } from '@/ui/AccountButton';
-import { Banner, color, ErrorState, kes, ListSkeleton, Refresh, Row, Section, space, Text } from '@/ui';
+import { Banner, ErrorState, kes, ListSkeleton, Refresh, Row, Section, space, Text, useColors } from '@/ui';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 export default function AdminHome() {
+  const color = useColors();
   const router = useRouter();
   const [vendors, setVendors] = useState<AdminVendor[] | null>(null);
   const [finance, setFinance] = useState<Finance | null>(null);
