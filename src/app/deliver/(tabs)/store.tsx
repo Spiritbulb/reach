@@ -2,7 +2,7 @@ import { useDataChanged } from '@/lib/offline/events';
 import { maskKenyanPhone } from '@/lib/phone';
 import { ReachAPI, VendorProfile, VendorStoreDetails } from '@/lib/reach';
 import { useStoreRole } from '@/lib/useStoreRole';
-import { color, ErrorState, ListSkeleton, Refresh, Row, Section, space } from '@/ui';
+import { ErrorState, ListSkeleton, Refresh, Row, Section, space, useColors } from '@/ui';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
@@ -30,6 +30,7 @@ function areaCount(s: VendorStoreDetails): number {
 }
 
 export default function StoreTab() {
+  const color = useColors();
   const router = useRouter();
   const { managed } = useStoreRole();
   const [profile, setProfile] = useState<VendorProfile | null>(null);

@@ -1,6 +1,6 @@
 import { ReachAPI, CourierSession } from '@/lib/reach';
 import { extractStoreKey } from '@/lib/storeKey';
-import { Button, color, Field, haptic, space, Text } from '@/ui';
+import { Button, Field, haptic, space, Text, useColors } from '@/ui';
 import { KeyScanner } from '@/ui/KeyScanner';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
@@ -11,6 +11,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 const SESSION_KEY = 'reach_courier_session';
 
 export default function StoreKeyGate() {
+  const color = useColors();
   const router = useRouter();
   const [key, setKey] = useState('');
   const [error, setError] = useState<string | null>(null);

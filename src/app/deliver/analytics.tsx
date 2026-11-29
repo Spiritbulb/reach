@@ -1,6 +1,6 @@
 import { AnalyticsTotals, ReachAPI } from '@/lib/reach';
 import { useVendorProfile } from '@/lib/useVendorProfile';
-import { color, ErrorState, kes, ListSkeleton, Row, Section, Segmented, space } from '@/ui';
+import { ErrorState, kes, ListSkeleton, Row, Section, Segmented, space, useColors } from '@/ui';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -14,6 +14,7 @@ function change(now?: number, before?: number): string | undefined {
 }
 
 export default function Analytics() {
+  const color = useColors();
   const { profile, error: profileError, retry } = useVendorProfile();
   const [days, setDays] = useState<Days>('30');
   const [data, setData] = useState<{ days: Days; totals: AnalyticsTotals } | null>(null);

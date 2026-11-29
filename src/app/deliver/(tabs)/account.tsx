@@ -2,7 +2,7 @@ import { isOffline, OfflineError } from '@/lib/api';
 import { markAllStale } from '@/lib/offline/cache-policy';
 import { ReachAPI, ReachProfile } from '@/lib/reach';
 import { fetchMe } from '@/lib/role';
-import { color, Row, Section, space } from '@/ui';
+import { Row, Section, space, useColors } from '@/ui';
 import { confirmSignOut, SUPPORT_URL } from '@/ui/AccountButton';
 import { ProductImage } from '@/ui/ProductImage';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -10,6 +10,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Linking, ScrollView, Switch, View } from 'react-native';
 
 export default function AccountTab() {
+  const color = useColors();
   const router = useRouter();
   const [profile, setProfile] = useState<ReachProfile | null>(null);
   const [failed, setFailed] = useState(false);

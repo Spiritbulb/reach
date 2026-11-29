@@ -1,6 +1,6 @@
 import { ReachAPI, VendorProduct } from '@/lib/reach';
 import { useStoreRole } from '@/lib/useStoreRole';
-import { color, EmptyState, ErrorState, HIT, kes, ListSkeleton, Pill, radius, Refresh, space, Text } from '@/ui';
+import { EmptyState, ErrorState, HIT, kes, ListSkeleton, Pill, radius, Refresh, space, Text, useColors } from '@/ui';
 import { ProductImage } from '@/ui/ProductImage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
@@ -9,6 +9,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 
 export default function VendorProducts() {
+  const color = useColors();
   const router = useRouter();
   const [products, setProducts] = useState<VendorProduct[] | null>(null);
   const [error, setError] = useState<string | null>(null);

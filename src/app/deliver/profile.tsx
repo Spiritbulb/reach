@@ -3,7 +3,7 @@ import { prepareProductPhoto } from '@/lib/image';
 import { markAllStale } from '@/lib/offline/cache-policy';
 import { ReachAPI } from '@/lib/reach';
 import { uploadProfilePhoto } from '@/lib/upload';
-import { Banner, Button, color, ErrorState, Field, ListSkeleton, space, Text } from '@/ui';
+import { Banner, Button, ErrorState, Field, ListSkeleton, space, Text, useColors } from '@/ui';
 import { ProductImage } from '@/ui/ProductImage';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
@@ -16,6 +16,7 @@ function message(e: unknown, fallback: string): string {
 }
 
 export default function EditProfile() {
+  const color = useColors();
   const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');

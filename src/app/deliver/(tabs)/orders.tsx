@@ -3,7 +3,7 @@ import { useDataChanged } from '@/lib/offline/events';
 import { setToDeliverCount } from '@/lib/toDeliverCount';
 import { usePushPrompt } from '@/lib/usePushPrompt';
 import { useStoreRole } from '@/lib/useStoreRole';
-import { Banner, Button, color, EmptyState, ErrorState, haptic, kes, ListSkeleton, Pill, radius, Refresh, Row, Section, Segmented, space, Text } from '@/ui';
+import { Banner, Button, EmptyState, ErrorState, haptic, kes, ListSkeleton, Pill, radius, Refresh, Row, Section, Segmented, space, Text, useColors } from '@/ui';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import * as SecureStore from 'expo-secure-store';
@@ -43,6 +43,7 @@ function ListingBanner({ profile, onFix }: { profile: VendorProfile; onFix?: () 
 }
 
 export default function Orders() {
+  const color = useColors();
   const router = useRouter();
   const [profile, setProfile] = useState<VendorProfile | null>(null);
   const [earnings, setEarnings] = useState<VendorEarnings | null>(null);

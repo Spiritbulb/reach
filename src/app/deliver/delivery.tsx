@@ -2,7 +2,7 @@ import { normalizeKenyanPhone } from '@/lib/phone';
 import { ReachAPI, VendorStoreDetails } from '@/lib/reach';
 import { useVendorProfile } from '@/lib/useVendorProfile';
 import { AreaPicker } from '@/ui/AreaPicker';
-import { Banner, Button, color, ErrorState, Field, ListSkeleton, space } from '@/ui';
+import { Banner, Button, ErrorState, Field, ListSkeleton, space, useColors } from '@/ui';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
@@ -12,6 +12,7 @@ const MAX_EXTRA_AREAS = 12; // MAX_VENDOR_AREAS on the server
 // Where the store delivers from and to, and the M-Pesa number Reach pays. Moving the home area
 // of an approved store sends it back for review (the server decides).
 export default function StoreDetails() {
+  const color = useColors();
   const router = useRouter();
   const [store, setStore] = useState<VendorStoreDetails | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);

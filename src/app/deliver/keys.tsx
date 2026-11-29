@@ -1,5 +1,5 @@
 import { ReachAPI, StoreKey } from '@/lib/reach';
-import { Banner, Button, color, EmptyState, ErrorState, Field, haptic, ListSkeleton, Pill, radius, space, Text } from '@/ui';
+import { Banner, Button, EmptyState, ErrorState, Field, haptic, ListSkeleton, Pill, radius, space, Text, useColors } from '@/ui';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
@@ -7,6 +7,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-n
 // Staff keys: whoever enters one in the Reach app can run this store's orders. Revoking a key
 // ends the access of everyone who joined with it, at once.
 export default function StaffKeys() {
+  const color = useColors();
   const [data, setData] = useState<{ keys: StoreKey[]; activeKeyCount: number; maxKeys: number } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);

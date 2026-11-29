@@ -1,12 +1,13 @@
 import { ReachAPI } from '@/lib/reach';
 import { useVendorProfile } from '@/lib/useVendorProfile';
-import { Banner, Button, color, ErrorState, Field, ListSkeleton, Row, Section, space } from '@/ui';
+import { Banner, Button, ErrorState, Field, ListSkeleton, Row, Section, space, useColors } from '@/ui';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Switch } from 'react-native';
 
 // Create the product, then open the editor to add photos (it owns the photo upload flow).
 export default function NewProduct() {
+  const color = useColors();
   const router = useRouter();
   const { profile, error: loadError, retry } = useVendorProfile();
   const [name, setName] = useState('');

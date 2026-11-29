@@ -1,6 +1,6 @@
 import { ReachAPI, WebOrder } from '@/lib/reach';
 import { useVendorProfile } from '@/lib/useVendorProfile';
-import { color, EmptyState, ErrorState, kes, ListSkeleton, Pill, radius, Refresh, space, Text } from '@/ui';
+import { EmptyState, ErrorState, kes, ListSkeleton, Pill, radius, Refresh, space, Text, useColors } from '@/ui';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
@@ -16,6 +16,7 @@ function statusPill(o: WebOrder) {
 }
 
 export default function WebOrders() {
+  const color = useColors();
   const { profile, error: profileError, retry } = useVendorProfile();
   const [orders, setOrders] = useState<WebOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);

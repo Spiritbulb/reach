@@ -1,7 +1,7 @@
 import { prepareProductPhoto } from '@/lib/image';
 import { ReachAPI, VendorProduct } from '@/lib/reach';
 import { uploadProductPhoto } from '@/lib/upload';
-import { Banner, Button, color, ErrorState, Field, ListSkeleton, radius, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, ErrorState, Field, ListSkeleton, radius, Row, Section, space, Text, useColors } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -12,6 +12,7 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pres
 const MAX_PHOTOS = 6;
 
 export default function EditProduct() {
+  const color = useColors();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [product, setProduct] = useState<VendorProduct | null>(null);

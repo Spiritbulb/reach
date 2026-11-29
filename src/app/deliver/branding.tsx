@@ -2,7 +2,7 @@ import { prepareProductPhoto } from '@/lib/image';
 import { ReachAPI } from '@/lib/reach';
 import { uploadStoreLogo } from '@/lib/upload';
 import { useVendorProfile } from '@/lib/useVendorProfile';
-import { Banner, Button, color, ErrorState, Field, ListSkeleton, space, Text } from '@/ui';
+import { Banner, Button, ErrorState, Field, ListSkeleton, space, Text, useColors } from '@/ui';
 import { ProductImage } from '@/ui/ProductImage';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
@@ -11,6 +11,7 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pres
 
 // What shoppers see at the top of the store page, in Reach and on the web storefront.
 export default function Branding() {
+  const color = useColors();
   const router = useRouter();
   const { profile, error: profileError, retry } = useVendorProfile();
   const [name, setName] = useState('');
