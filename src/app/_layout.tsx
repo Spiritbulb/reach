@@ -1,8 +1,10 @@
 import { SyncAgent } from '@/components/sync-agent';
-import { Stack, useRootNavigationState, useRouter } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider, useRootNavigationState, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import * as WebBrowser from 'expo-web-browser';
+import { ThemeProvider, useColors, useTheme } from '@/ui/theme';
 SplashScreen.preventAutoHideAsync();
 WebBrowser.maybeCompleteAuthSession();
 
@@ -12,13 +14,37 @@ import { hasStoredShopperSession } from '@/lib/shopper-auth';
 import { ROLE_ROUTES } from '@/lib/role';
 import { stackScreen } from '@/ui/nav';
 import * as SecureStore from 'expo-secure-store';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 // resolves to `fallback` if the promise takes longer than `ms`
 const withTimeout = <T, F>(p: Promise<T>, ms: number, fallback: F): Promise<T | F> =>
   Promise.race([p, new Promise<F>((resolve) => setTimeout(() => resolve(fallback), ms))]);
 
 export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <RootNavigator />
+    </ThemeProvider>
+  );
+}
+
+function RootNavigator() {
+  const colors = useColors();
+  const { scheme } = useTheme();
+  // Re-skin the navigation container in place; the navigator is never keyed on the scheme, so a
+  // switch redraws without dropping the person back to the first screen.
+  const navTheme = useMemo(() => {
+    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: { ...base.colors, background: colors.bg, card: colors.bg, text: colors.label, border: colors.separator, primary: colors.tint },
+    };
+  }, [scheme, colors]);
+
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
+  }, [colors.bg]);
+
   const router = useRouter();
   const navState = useRootNavigationState();
   const ready = !!navState?.key; // Stack has mounted, safe to redirect
@@ -78,11 +104,11 @@ export default function RootLayout() {
   }, [ready]);
 
   return (
-    <>
-      <StatusBar style="light" />
+    <NavThemeProvider value={navTheme}>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ ...stackScreen, headerShown: false }} />
       <SyncAgent ready={routed} />
       <UpdateModal />
-    </>
+    </NavThemeProvider>
   );
 }
