@@ -1,12 +1,15 @@
-import { Area } from '@/lib/reach';
+import { groupAreas } from '@/lib/area-groups';
 import { areaLabel } from '@/lib/areaMath';
+import { Area } from '@/lib/reach';
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Field, Row, Section, color } from './index';
+import { Pressable, View } from 'react-native';
+import { Button, color, Field, radius, Row, Section, space, Text } from './index';
+import { FormSheet } from './FormSheet';
 
 /**
- * Pick one area (or several with `multiple`) from the active list, with a filter. Inline, so it
- * sits inside a form's ScrollView.
+ * Pick one area (or several with `multiple`). Shows a field; tapping it opens a searchable sheet
+ * with the areas grouped by town.
  */
 export function AreaPicker({
   areas,
@@ -25,35 +28,77 @@ export function AreaPicker({
   title?: string;
   footer?: string;
 }) {
+  const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return areas
-      .filter((a) => a.id !== exclude)
-      .map((a) => ({ a, label: areaLabel(areas, a.id) || a.name }))
-      .filter((x) => !needle || x.label.toLowerCase().includes(needle))
-      .slice(0, 40);
-  }, [areas, q, exclude]);
+  const groups = useMemo(() => groupAreas(areas, q, exclude), [areas, q, exclude]);
+
+  function close() {
+    setOpen(false);
+    setQ('');
+  }
 
   function toggle(id: string) {
-    if (!multiple) return onChange([id]);
+    if (!multiple) {
+      onChange([id]);
+      return close();
+    }
     onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   }
 
+  const check = (id: string) => (selected.includes(id) ? <Ionicons name="checkmark" size={20} color={color.tint} /> : undefined);
+  const sheetTitle = title ?? (multiple ? 'Choose areas' : 'Choose an area');
+
   return (
     <>
-      {areas.length > 8 ? <Field label="Find an area" value={q} onChangeText={setQ} autoCorrect={false} returnKeyType="search" /> : null}
       <Section title={title} footer={footer}>
-        {shown.map(({ a, label }, i) => (
-          <Row
-            key={a.id}
-            title={label}
-            last={i === shown.length - 1}
-            onPress={() => toggle(a.id)}
-            right={selected.includes(a.id) ? <Ionicons name="checkmark" size={20} color={color.tint} /> : undefined}
-          />
-        ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={sheetTitle}
+          onPress={() => setOpen(true)}
+          style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm, padding: space.md, minHeight: 48 }}
+        >
+          {multiple && selected.length ? (
+            <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              {selected.map((id) => (
+                <Pressable
+                  key={id}
+                  onPress={() => onChange(selected.filter((x) => x !== id))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${areaLabel(areas, id)}`}
+                  hitSlop={6}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, backgroundColor: color.surfaceRaised, borderRadius: radius.md, paddingVertical: space.xs, paddingHorizontal: space.sm }}
+                >
+                  <Text variant="subhead">{areaLabel(areas, id) || id}</Text>
+                  <Ionicons name="close" size={14} color={color.secondary} />
+                </Pressable>
+              ))}
+            </View>
+          ) : (
+            <Text variant="body" tone={!multiple && selected[0] ? 'label' : 'secondary'} style={{ flex: 1 }}>
+              {multiple ? 'Add areas' : (selected[0] && areaLabel(areas, selected[0])) || 'Choose an area'}
+            </Text>
+          )}
+          <Ionicons name={multiple ? 'add' : 'chevron-down'} size={18} color={color.tertiary} />
+        </Pressable>
       </Section>
+
+      <FormSheet visible={open} title={sheetTitle} onClose={close}>
+        <Field label="Search areas" value={q} onChangeText={setQ} autoCorrect={false} autoCapitalize="none" returnKeyType="search" />
+        {groups.map(({ town, children }) => (
+          <Section key={town.id} title={town.name}>
+            {town.id !== exclude ? (
+              <Row title={`All of ${town.name}`} last={!children.length} onPress={() => toggle(town.id)} right={check(town.id)} />
+            ) : null}
+            {children.map((c, i) => (
+              <Row key={c.id} title={c.name} last={i === children.length - 1} onPress={() => toggle(c.id)} right={check(c.id)} />
+            ))}
+          </Section>
+        ))}
+        {!groups.length ? (
+          <Text variant="subhead" tone="secondary" style={{ textAlign: 'center', padding: space.lg }}>No areas match “{q.trim()}”.</Text>
+        ) : null}
+        {multiple ? <Button title="Done" onPress={close} /> : null}
+      </FormSheet>
     </>
   );
 }
