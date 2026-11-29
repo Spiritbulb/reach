@@ -7,23 +7,36 @@ import { ManagedStore, ReachAPI } from './reach';
 let managed: ManagedStore[] = [];
 let loaded = false;
 let inflight: Promise<void> | null = null;
+let generation = 0; // bumped by resetStoreRole so a fetch started for the previous account is ignored
 const listeners = new Set<() => void>();
 
 function reload(): Promise<void> {
   if (inflight) return inflight;
-  inflight = ReachAPI.vendorStores()
+  const gen = generation;
+  const p: Promise<void> = ReachAPI.vendorStores()
     .then((list) => {
-      managed = list;
+      if (gen === generation) managed = list;
     })
     .catch(() => {
       // keep what we had: a failed refresh should not hide the Store tab
     })
     .finally(() => {
+      if (gen !== generation) return;
       loaded = true;
       inflight = null;
       listeners.forEach((l) => l());
     });
-  return inflight;
+  inflight = p;
+  return p;
+}
+
+/** Forgets the managed stores (sign-out), so the next account on this phone starts clean. */
+export function resetStoreRole(): void {
+  generation++;
+  managed = [];
+  loaded = false;
+  inflight = null;
+  listeners.forEach((l) => l());
 }
 
 function subscribe(l: () => void) {

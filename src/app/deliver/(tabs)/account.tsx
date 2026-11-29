@@ -1,36 +1,82 @@
-import { ReachAPI } from '@/lib/reach';
+import { isOffline, OfflineError } from '@/lib/api';
+import { markAllStale } from '@/lib/offline/cache-policy';
+import { ReachAPI, ReachProfile } from '@/lib/reach';
 import { fetchMe } from '@/lib/role';
-import { color, Row, Section, space, Text } from '@/ui';
-import { confirmSignOut } from '@/ui/AccountButton';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ScrollView } from 'react-native';
+import { color, Row, Section, space } from '@/ui';
+import { confirmSignOut, SUPPORT_URL } from '@/ui/AccountButton';
+import { ProductImage } from '@/ui/ProductImage';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, Linking, ScrollView, Switch, View } from 'react-native';
 
-// Placeholder: the full Account tab (profile, notifications, preferences) comes next.
 export default function AccountTab() {
   const router = useRouter();
-  const [name, setName] = useState<string | null>(null);
+  const [profile, setProfile] = useState<ReachProfile | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [optOut, setOptOut] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     let active = true;
-    // The Reach profile name, else the sign-in name (the profile route may not be live yet).
+    setFailed(false);
     ReachAPI.getProfile()
-      .then((p) => p.name)
-      .catch(() => null)
-      .then((n) => n ?? fetchMe().then((m) => m.name).catch(() => null))
-      .then((n) => active && setName(n));
+      .then((p) => {
+        if (!active) return;
+        setProfile(p);
+        setOptOut(p.marketingOptOut);
+      })
+      .catch(() => active && setFailed(true));
+    fetchMe()
+      .then((m) => active && setIsAdmin(m.isAdmin))
+      .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
+  useFocusEffect(load);
 
+  async function toggleNews(on: boolean) {
+    const next = !on; // the switch shows "on" when not opted out
+    setOptOut(next);
+    try {
+      await ReachAPI.updateProfile({ marketingOptOut: next });
+      markAllStale();
+    } catch (e) {
+      setOptOut(!next);
+      Alert.alert(isOffline(e) ? 'No connection' : 'Couldn’t save', isOffline(e) ? new OfflineError().message : e instanceof Error ? e.message : 'Try again.');
+    }
+  }
+
+  const title = profile?.name || profile?.email || 'Your profile';
   return (
     <ScrollView style={{ flex: 1, backgroundColor: color.bg }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}>
-      {name ? (
-        <Text variant="title2" style={{ marginBottom: space.lg }}>
-          {name}
-        </Text>
-      ) : null}
+      <Section>
+        {profile ? (
+          <Row
+            title={title}
+            subtitle={`${profile.email} · Spiritbulb account`}
+            left={<ProductImage uri={profile.avatarUrl} name={title} size={48} style={{ borderRadius: 24 }} />}
+            chevron
+            last
+            onPress={() => router.push('/deliver/profile')}
+          />
+        ) : failed ? (
+          <Row title="Couldn’t load your profile" subtitle="Tap to try again." last onPress={load} />
+        ) : (
+          <View style={{ height: 72 }} />
+        )}
+      </Section>
+
+      <Section title="Notifications">
+        <Row title="New orders and payouts" subtitle="Always on. Change sound or silence them in phone settings." chevron onPress={() => Linking.openSettings().catch(() => {})} />
+        <Row title="News and offers" last right={<Switch value={!optOut} onValueChange={toggleNews} trackColor={{ true: color.tint }} accessibilityLabel="News and offers" />} />
+      </Section>
+
+      <Section>
+        <Row title="Contact support" onPress={() => Linking.openURL(SUPPORT_URL).catch(() => {})} last={!isAdmin} />
+        {isAdmin ? <Row title="Switch view" last onPress={() => router.replace('/role-picker?switch=1')} /> : null}
+      </Section>
+
       <Section>
         <Row title="Sign out" destructive last onPress={() => confirmSignOut(router)} />
       </Section>

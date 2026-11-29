@@ -10,6 +10,7 @@ export default function DeliverLayout() {
       <Stack.Screen name="products/[id]" options={{ title: 'Edit product', headerBackTitle: 'Products' }} />
       <Stack.Screen name="products/new" options={{ title: 'New product', headerBackTitle: 'Products' }} />
       <Stack.Screen name="web-orders" options={{ ...largeTitle, title: 'Web orders', headerBackTitle: 'Back' }} />
+      <Stack.Screen name="profile" options={{ title: 'Edit profile', headerBackTitle: 'Back' }} />
       <Stack.Screen name="branding" options={{ title: 'Branding', headerBackTitle: 'Back' }} />
       <Stack.Screen name="delivery" options={{ title: 'Delivery and payouts', headerBackTitle: 'Back' }} />
       <Stack.Screen name="keys" options={{ ...largeTitle, title: 'Staff keys', headerBackTitle: 'Back' }} />

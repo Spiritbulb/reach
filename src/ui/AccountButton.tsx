@@ -5,14 +5,19 @@ import { Alert, Linking, Pressable } from 'react-native';
 import { signOut } from '@/lib/auth';
 import { fetchMe } from '@/lib/role';
 import { getShopperAccessToken } from '@/lib/shopper-auth';
+import { resetToDeliverCount } from '@/lib/toDeliverCount';
+import { resetStoreRole } from '@/lib/useStoreRole';
 import { color, HIT } from './index';
 
-const SUPPORT_URL = 'https://wa.me/thatbush';
+export const SUPPORT_URL = 'https://wa.me/thatbush';
 
 type Router = ReturnType<typeof useRouter>;
 
 async function signOutAndLeave(router: Router) {
   await signOut();
+  // Module-level seller state belongs to the account that just left.
+  resetStoreRole();
+  resetToDeliverCount();
   router.replace('/');
 }
 

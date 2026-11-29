@@ -11,6 +11,11 @@ export function setToDeliverCount(n: number): void {
   listeners.forEach((l) => l());
 }
 
+/** Clears the badge (sign-out), so the next account doesn't inherit it. */
+export function resetToDeliverCount(): void {
+  setToDeliverCount(0);
+}
+
 function subscribe(l: () => void) {
   listeners.add(l);
   return () => {
