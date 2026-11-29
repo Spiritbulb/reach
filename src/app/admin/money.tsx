@@ -1,10 +1,10 @@
 import { Finance, FinanceVendor, ReachAPI } from '@/lib/reach';
-import { Banner, Button, color, EmptyState, ErrorState, Field, haptic, kes, ListSkeleton, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, color, EmptyState, ErrorState, Field, haptic, kes, ListSkeleton, Refresh, Row, Section, space, Text } from '@/ui';
 import { FormSheet } from '@/ui/FormSheet';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Linking, RefreshControl, ScrollView } from 'react-native';
+import { Alert, Linking, ScrollView } from 'react-native';
 
 export default function AdminMoney() {
   const [data, setData] = useState<Finance | null>(null);
@@ -56,7 +56,7 @@ export default function AdminMoney() {
       style={{ backgroundColor: color.bg }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={color.tint} />}
+      refreshControl={<Refresh refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={color.tint} />}
     >
       {error && !data ? <ErrorState message={error} onRetry={load} /> : null}
       {!data && !error ? <ListSkeleton rows={4} /> : null}
@@ -103,7 +103,7 @@ export default function AdminMoney() {
 
             {paying.payout_phone ? (
               <Section>
-                <Row title="Send M-Pesa to" value={paying.payout_phone} last onPress={async () => { await Clipboard.setStringAsync(paying.payout_phone!); haptic.success(); }} />
+                <Row title="Send M-Pesa to" value={paying.payout_phone} last onPress={async () => { await Clipboard.setStringAsync(paying.payout_phone!); haptic.tap(); }} />
               </Section>
             ) : (
               <Banner tone="warning" icon="alert-circle" title="No payout number" body="This store hasn’t added an M-Pesa number on its dashboard yet. Ask them before sending." />

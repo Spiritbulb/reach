@@ -130,7 +130,6 @@ export default function AdminStore() {
                     setBusy(true);
                     try {
                       await ReachAPI.adminSetVendorArea(vendor.id, a.id);
-                      haptic.success();
                       setSheet(null);
                       await load();
                     } catch (e: any) {

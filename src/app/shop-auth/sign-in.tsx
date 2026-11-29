@@ -1,6 +1,6 @@
 import { enterShop } from '@/lib/shop-session';
 import { shopperSignIn } from '@/lib/shopper-auth';
-import { Banner, Button, color, Field, haptic, space, Text } from '@/ui';
+import { Banner, Button, color, Field, space, Text } from '@/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput } from 'react-native';
@@ -20,10 +20,8 @@ export default function ShopperSignIn() {
     setLoading(true);
     try {
       await shopperSignIn(email, password);
-      haptic.success();
       await enterShop(router);
     } catch (e) {
-      haptic.error();
       setError(e instanceof Error ? e.message : 'Could not sign in. Try again.');
     } finally {
       setLoading(false);

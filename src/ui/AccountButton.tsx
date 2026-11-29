@@ -5,7 +5,7 @@ import { Alert, Linking, Pressable } from 'react-native';
 import { signOut } from '@/lib/auth';
 import { fetchMe } from '@/lib/role';
 import { getShopperAccessToken } from '@/lib/shopper-auth';
-import { color, HIT, haptic } from './index';
+import { color, HIT } from './index';
 
 const SUPPORT_URL = 'https://wa.me/thatbush';
 
@@ -27,7 +27,6 @@ export function AccountButton() {
   }, []);
 
   function open() {
-    haptic.select();
     if (shopper) {
       router.push('/buy/account');
       return;

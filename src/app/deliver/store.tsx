@@ -2,7 +2,7 @@ import { normalizeKenyanPhone } from '@/lib/phone';
 import { ReachAPI, VendorStoreDetails } from '@/lib/reach';
 import { useVendorProfile } from '@/lib/useVendorProfile';
 import { AreaPicker } from '@/ui/AreaPicker';
-import { Banner, Button, color, ErrorState, Field, haptic, ListSkeleton, space } from '@/ui';
+import { Banner, Button, color, ErrorState, Field, ListSkeleton, space } from '@/ui';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
@@ -30,10 +30,8 @@ export default function StoreDetails() {
     setError(null);
     try {
       await ReachAPI.listVendorStore(profile.storeSlug, { areaId, ...(phoneNorm ? { payoutPhone: phoneNorm } : {}) });
-      haptic.success();
       setAttempt((n) => n + 1);
     } catch (e) {
-      haptic.error();
       setError(e instanceof Error ? e.message : 'Could not send your request. Try again.');
     } finally {
       setListing(false);
@@ -69,10 +67,8 @@ export default function StoreDetails() {
     setError(null);
     try {
       await ReachAPI.updateVendorStore({ areaId: areaId!, extraAreaIds: extra.filter((id) => id !== areaId), payoutPhone: phoneNorm });
-      haptic.success();
       router.back();
     } catch (e) {
-      haptic.error();
       setError(e instanceof Error ? e.message : 'Could not save. Try again.');
     } finally {
       setSaving(false);

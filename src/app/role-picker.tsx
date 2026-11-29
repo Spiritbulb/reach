@@ -1,6 +1,6 @@
 import { signOut } from '@/lib/auth';
 import { fetchMe, Me, ROLE_ROUTE_KEYS } from '@/lib/role';
-import { Banner, Button, color, haptic, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, color, Row, Section, space, Text } from '@/ui';
 import { Image as ExpoImage } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
@@ -41,7 +41,6 @@ export default function RolePicker() {
   }, [load]);
 
   async function go(role: string, path: string) {
-    haptic.tap();
     await SecureStore.setItemAsync('reach_role', role);
     router.replace(path as never);
   }

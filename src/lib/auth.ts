@@ -1,6 +1,7 @@
 import * as Linking from 'expo-linking';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
+import { offlineStore } from '@/lib/offline/store';
 import { shopperSignOut } from '@/lib/shopper-auth';
 
 type Session = {
@@ -8,7 +9,9 @@ type Session = {
   refreshToken: string;
 };
 
+/** A new sign-in: forget whatever the last account had saved for offline use. */
 async function saveSession(session: Session): Promise<Session> {
+  await offlineStore.clearResponses();
   await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
   return session;
 }
@@ -50,7 +53,7 @@ export async function handleAuthCallbackUrl(url: string): Promise<Session> {
   if (!redeemRes.ok) throw new Error('That link has expired. Please try again.');
   const { accessToken, refreshToken } = await redeemRes.json();
 
-return saveSession({ accessToken, refreshToken });;
+  return saveSession({ accessToken, refreshToken });
 }
 
 export async function signInWithSpecialAccess(
@@ -94,31 +97,55 @@ export async function getSession(): Promise<{ accessToken: string; refreshToken:
 }
 
 function decodeExp(jwt: string): number {
-  const payload = JSON.parse(atob(jwt.split('.')[1]));
-  return payload.exp * 1000;
+  try {
+    const b64 = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(b64)).exp * 1000;
+  } catch {
+    return 0; // unreadable: treat as expired and refresh
+  }
 }
 
-export async function getValidAccessToken(): Promise<string | null> {
-  const raw = await SecureStore.getItemAsync(SESSION_KEY);
-  if (!raw) return null;
-  let { accessToken, refreshToken } = JSON.parse(raw);
+// WorkOS refresh tokens are single-use: each refresh returns a new one and retires the old. Two
+// refreshes racing with the same token (screens load several things at once) made the loser get a
+// 401 and sign the user out. Every caller now shares one in-flight refresh.
+let refreshing: Promise<string | null> | null = null;
 
-  const expiresAt = decodeExp(accessToken);
-  if (Date.now() < expiresAt - 30_000) return accessToken; // still valid, 30s buffer
-
-  // expired or about to be — refresh
+async function refresh(refreshToken: string): Promise<string | null> {
+  // A network failure throws (TypeError) and keeps the session: the caller falls back to saved data.
   const res = await fetch(`${MCLOUD_ORIGIN}/api/mobile/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken }),
   });
-  if (!res.ok) {
+  if (res.status === 400 || res.status === 401) {
+    // The server says this session is over (revoked, expired, already used): sign in again.
     await SecureStore.deleteItemAsync(SESSION_KEY);
-    return null; // caller should route to Landing
+    await offlineStore.clearResponses();
+    return null;
   }
-  const fresh = await res.json();
+  // Anything else (5xx, 429) is the server's problem, not the session's: keep it and retry later.
+  if (!res.ok) throw new TypeError(`Session refresh unavailable (${res.status})`);
+  const fresh = (await res.json()) as Session;
   await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(fresh));
   return fresh.accessToken;
+}
+
+/**
+ * A usable access token, refreshing it when it is about to expire. null means signed out (no
+ * session, or the server rejected it). Throws when mcloud can't be reached, so callers can tell
+ * "offline" from "signed out".
+ */
+export async function getValidAccessToken(): Promise<string | null> {
+  const session = await getSession();
+  if (!session) return null;
+  if (Date.now() < decodeExp(session.accessToken) - 60_000) return session.accessToken;
+
+  if (!refreshing) {
+    refreshing = refresh(session.refreshToken).finally(() => {
+      refreshing = null;
+    });
+  }
+  return refreshing;
 }
 
 /** Everything this device remembers about who is signed in. The access token is short-lived and the
@@ -126,6 +153,7 @@ export async function getValidAccessToken(): Promise<string | null> {
 export async function signOut(): Promise<void> {
   await Promise.all([
     shopperSignOut(),
+    offlineStore.clearAll(),
     ...[SESSION_KEY, 'reach_role', 'reach_courier_session'].map((k) => SecureStore.deleteItemAsync(k).catch(() => {})),
   ]);
 }

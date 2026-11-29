@@ -119,7 +119,6 @@ export default function SellStart() {
                 right={<Pill label={STATUS[s.approvalStatus] ?? s.approvalStatus} tone={s.approvalStatus === 'approved' ? 'success' : 'neutral'} />}
                 last={i === stores.length - 1}
                 onPress={() => {
-                  haptic.select();
                   setPicked(s);
                 }}
                 left={<Text variant="title2">{picked?.id === s.id ? '●' : '○'}</Text>}

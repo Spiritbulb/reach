@@ -1,6 +1,6 @@
 import { useArea } from '@/lib/area';
 import { Area } from '@/lib/reach';
-import { Banner, Button, color, ErrorState, haptic, ListSkeleton, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, color, ErrorState, ListSkeleton, Row, Section, space, Text } from '@/ui';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -21,7 +21,6 @@ export default function ChooseArea() {
   );
 
   async function pick(a: Area) {
-    haptic.success();
     await choose(a.id);
     router.back();
   }

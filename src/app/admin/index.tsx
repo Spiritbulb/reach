@@ -1,9 +1,11 @@
 import { AdminVendor, Finance, ReachAPI } from '@/lib/reach';
+import { useDataChanged } from '@/lib/offline/events';
+import { usePushPrompt } from '@/lib/usePushPrompt';
 import { AccountButton } from '@/ui/AccountButton';
-import { Banner, color, ErrorState, kes, ListSkeleton, Row, Section, space, Text } from '@/ui';
+import { Banner, color, ErrorState, kes, ListSkeleton, Refresh, Row, Section, space, Text } from '@/ui';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 export default function AdminHome() {
   const router = useRouter();
@@ -11,6 +13,9 @@ export default function AdminHome() {
   const [finance, setFinance] = useState<Finance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Admins get pushed when a store asks to be listed; this is the only screen that registers them.
+  const push = usePushPrompt('hear when a store asks to be listed');
+  const refreshPush = push.refresh;
 
   const load = useCallback(async () => {
     try {
@@ -18,16 +23,18 @@ export default function AdminHome() {
       setVendors(v);
       setFinance(f);
       setError(null);
+      refreshPush();
     } catch (e: any) {
       setError(e?.message === 'Forbidden' ? 'This account isn’t a Reach admin.' : (e?.message ?? 'Could not load'));
     }
-  }, []);
+  }, [refreshPush]);
 
   useFocusEffect(
     useCallback(() => {
       load();
     }, [load]),
   );
+  useDataChanged(load); // back online, or a new-request push
 
   const pending = (vendors ?? []).filter((v) => v.approvalStatus === 'pending').length;
   const live = (vendors ?? []).filter((v) => v.approvalStatus === 'approved' && v.listed).length;
@@ -38,13 +45,16 @@ export default function AdminHome() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={color.tint} />}
+        refreshControl={<Refresh refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={color.tint} />}
       >
         {error ? <ErrorState message={error} onRetry={load} /> : null}
         {!error && (!vendors || !finance) ? <ListSkeleton rows={3} /> : null}
 
         {vendors && finance && (
           <>
+            {push.off ? (
+              <Banner tone="tint" icon="notifications" title="Hear about new requests" body="Turn on notifications so you know when a store asks to be listed." action={{ label: 'Turn on', onPress: push.enable }} />
+            ) : null}
             {pending > 0 ? (
               <Banner tone="tint" icon="time" title={`${pending} store${pending === 1 ? '' : 's'} waiting for review`} action={{ label: 'Review now', onPress: () => router.push('/admin/stores') }} />
             ) : null}

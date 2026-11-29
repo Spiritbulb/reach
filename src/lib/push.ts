@@ -17,18 +17,40 @@ Notifications.setNotificationHandler({
  */
 export type PushResult = 'ok' | 'denied' | 'error';
 
+/**
+ * Android notification channels. The server picks one per push with `channelId`; a push for a
+ * channel the phone doesn't have is dropped, so these are created on every launch, not only at
+ * registration. Users can mute each one in system settings, so marketing never costs us order alerts.
+ * Ids are permanent: Android keeps a channel's settings forever, rename only the `name`.
+ */
+export const CHANNELS = {
+  default: 'default', // orders, payouts, listing decisions: anything someone must act on
+  promotions: 'promotions', // feature news and offers
+} as const;
+
+export async function ensureChannels(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Promise.all([
+    Notifications.setNotificationChannelAsync(CHANNELS.default, {
+      name: 'Orders and updates',
+      importance: Notifications.AndroidImportance.HIGH,
+      lightColor: '#d6bd3e',
+    }),
+    Notifications.setNotificationChannelAsync(CHANNELS.promotions, {
+      name: 'News and offers',
+      description: 'New features and offers from Reach',
+      importance: Notifications.AndroidImportance.DEFAULT, // in the shade, no heads-up banner
+      lightColor: '#d6bd3e',
+    }),
+  ]).catch(() => {});
+}
+
 export async function registerForPush(): Promise<PushResult> {
   try {
     if (!Device.isDevice) return 'error';
 
     // Android 13+ shows the permission prompt only once a channel exists.
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'Orders and updates',
-        importance: Notifications.AndroidImportance.HIGH,
-        lightColor: '#d6bd3e',
-      });
-    }
+    await ensureChannels();
 
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;

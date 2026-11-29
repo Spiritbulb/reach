@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '@/lib/CartContext';
-import { color, haptic, kes, radius, space, Text } from './index';
+import { color, kes, radius, space, Text } from './index';
 
 /** Floating "View cart" bar, like the App Store's purchase bar: visible only when the cart has items. */
 export function CartBar() {
@@ -17,7 +17,6 @@ export function CartBar() {
         accessibilityRole="button"
         accessibilityLabel={`View cart, ${count} items`}
         onPress={() => {
-          haptic.tap();
           router.push('/buy/cart');
         }}
         style={({ pressed }) => ({

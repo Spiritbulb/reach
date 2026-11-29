@@ -50,7 +50,6 @@ export default function StoreKeyGate() {
     if (found) {
       setKey(found);
       setError(null);
-      haptic.select();
     } else {
       setError('There’s no store key on your clipboard. Copy it from your store’s Reach page first.');
     }

@@ -1,12 +1,15 @@
-import { createContext, useContext, useMemo, useReducer } from 'react';
-import { CartLine, Product } from '../lib/reach';
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
+import { offlineStore } from './offline/store';
+import { CartLine, Product } from './reach';
+import { CART_KEY } from './shopper-auth';
 
 type CartState = { lines: CartLine[] };
 
 type CartAction =
   | { type: 'add'; product: Product }
   | { type: 'setQty'; productId: string; qty: number }
-  | { type: 'clear' };
+  | { type: 'clear' }
+  | { type: 'restore'; lines: CartLine[] };
 
 function cartReducer(state: CartState, action: CartAction): CartState {
   switch (action.type) {
@@ -35,6 +38,9 @@ function cartReducer(state: CartState, action: CartAction): CartState {
     }
     case 'clear':
       return { lines: [] };
+    case 'restore':
+      // Lines added before the saved cart loaded win over saved ones for the same product.
+      return { lines: [...state.lines, ...action.lines.filter((l) => !state.lines.some((x) => x.product.id === l.product.id))] };
     default:
       return state;
   }
@@ -52,6 +58,19 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, { lines: [] });
+
+  // The cart survives closing the app (and being offline). Prices shown may be old; the server
+  // prices every order itself, so a stale saved line can never change what is charged.
+  const restored = useRef(false);
+  useEffect(() => {
+    offlineStore.get<CartLine[]>(CART_KEY).then((lines) => {
+      restored.current = true;
+      dispatch({ type: 'restore', lines: lines ?? [] }); // always: also saves lines added meanwhile
+    });
+  }, []);
+  useEffect(() => {
+    if (restored.current) offlineStore.set(CART_KEY, state.lines);
+  }, [state]);
 
   const value = useMemo<CartContextValue>(() => {
     const count = state.lines.reduce((n, l) => n + l.qty, 0);

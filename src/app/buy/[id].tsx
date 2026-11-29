@@ -103,18 +103,18 @@ export default function ProductPage() {
             title={product.inStock ? `Add to cart · ${kes(product.buyerPrice)}` : 'Sold out'}
             disabled={!product.inStock}
             onPress={() => {
-              haptic.success();
+              haptic.tap();
               addToCart(product);
             }}
           />
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: color.surface, borderRadius: radius.md }}>
-              <Pressable accessibilityLabel="Remove one" hitSlop={6} onPress={() => { haptic.select(); setCartLine(product.id, inCart - 1); }} style={{ width: 50, height: 50, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable accessibilityLabel="Remove one" hitSlop={6} onPress={() => { setCartLine(product.id, inCart - 1); }} style={{ width: 50, height: 50, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="remove" size={22} color={color.tint} />
               </Pressable>
               <Text variant="headline" style={{ minWidth: 28, textAlign: 'center' }}>{inCart}</Text>
-              <Pressable accessibilityLabel="Add one" disabled={inCart >= max} hitSlop={6} onPress={() => { haptic.select(); addToCart(product); }} style={{ width: 50, height: 50, alignItems: 'center', justifyContent: 'center', opacity: inCart >= max ? 0.35 : 1 }}>
+              <Pressable accessibilityLabel="Add one" disabled={inCart >= max} hitSlop={6} onPress={() => { addToCart(product); }} style={{ width: 50, height: 50, alignItems: 'center', justifyContent: 'center', opacity: inCart >= max ? 0.35 : 1 }}>
                 <Ionicons name="add" size={22} color={color.tint} />
               </Pressable>
             </View>

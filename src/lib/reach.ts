@@ -1,4 +1,5 @@
-import { api, catalogApi, shopApi } from './api';
+import { api, catalogApi, isOffline, shopApi } from './api';
+import { outbox } from './offline/outbox';
 
 export interface VendorProduct {
   id: string;
@@ -41,6 +42,8 @@ export interface ReachOrder {
   items: { title: string; quantity: number }[]; // only this vendor's items within the order
   // Where to take it and who to call. Only the vendors on the order ever receive this.
   deliver_to?: { area: string | null; address: string | null; phone: string | null };
+  // Marked delivered on this phone while offline; sent when the connection is back.
+  pendingSync?: boolean;
 }
 
 // What Reach holds for a store, owes it, and has paid it (all KES).
@@ -217,6 +220,21 @@ export interface ShopOrder {
 
 export type PaymentStatus = 'pending' | 'success' | 'failed' | 'cancelled' | 'expired';
 
+function sendDelivered(orderId: string): Promise<unknown> {
+  return api(`/reach/vendor/orders/${orderId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ fulfillment_status: 'fulfilled' }),
+  });
+}
+
+/** Sends actions saved while offline. Safe to call often: it does nothing when the queue is empty. */
+export function syncOutbox(): Promise<void> {
+  return outbox.flush(async (item) => {
+    if (item.kind === 'deliver') await sendDelivered(item.orderId);
+    // Signed out meanwhile: keep it too, it goes out after they sign back in.
+  }, (e) => isOffline(e) || (e instanceof Error && e.message === 'unauthenticated'));
+}
+
 // The server returns data already shaped like the types above (camelCase,
 // buyerPrice computed server-side), and works out the vendor from the token,
 // so vendorId / storeId args are kept only so existing screens don't break.
@@ -258,8 +276,13 @@ export const ReachAPI = {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
       await new Promise((r) => setTimeout(r, 3000));
-      const { status } = await shopApi<{ status: PaymentStatus | null }>(`/reach/shop/orders/${encodeURIComponent(orderNumber)}`);
-      if (status && status !== 'pending') return status;
+      try {
+        // Always live: a saved answer here would show a stale payment status.
+        const { status } = await shopApi<{ status: PaymentStatus | null }>(`/reach/shop/orders/${encodeURIComponent(orderNumber)}`, { cache: 'no-store' });
+        if (status && status !== 'pending') return status;
+      } catch (e) {
+        if (!isOffline(e)) throw e; // a dropped connection mid-wait: keep polling
+      }
     }
     return 'pending';
   },
@@ -355,16 +378,22 @@ export const ReachAPI = {
     return api<VendorEarnings>('/reach/vendor/earnings');
   },
 
+  // Orders marked delivered offline show as delivered (pendingSync) until they are sent.
   async getOrdersForVendor(_vendorId?: string): Promise<ReachOrder[]> {
-    const { orders } = await api<{ orders: ReachOrder[] }>('/reach/vendor/orders');
-    return orders;
+    const [{ orders }, queued] = await Promise.all([api<{ orders: ReachOrder[] }>('/reach/vendor/orders'), outbox.deliveredIds()]);
+    return orders.map((o) => (queued.has(o.id) && o.fulfillment_status !== 'fulfilled' ? { ...o, fulfillment_status: 'fulfilled', pendingSync: true } : o));
   },
 
-  async markDelivered(orderId: string): Promise<void> {
-    await api(`/reach/vendor/orders/${orderId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ fulfillment_status: 'fulfilled' }),
-    });
+  /** 'queued': no connection, so it was saved and is sent by syncOutbox() once back online. */
+  async markDelivered(orderId: string): Promise<'sent' | 'queued'> {
+    try {
+      await sendDelivered(orderId);
+      return 'sent';
+    } catch (e) {
+      if (!isOffline(e)) throw e;
+      await outbox.add({ kind: 'deliver', orderId, at: Date.now() });
+      return 'queued';
+    }
   },
 
   // ---- store owners ----

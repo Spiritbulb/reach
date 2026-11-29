@@ -1,12 +1,12 @@
-import { registerForPush } from '@/lib/push';
 import { ManagedStore, ReachAPI, ReachOrder, VendorEarnings, VendorProfile } from '@/lib/reach';
+import { useDataChanged } from '@/lib/offline/events';
+import { usePushPrompt } from '@/lib/usePushPrompt';
 import { AccountButton } from '@/ui/AccountButton';
-import { Banner, Button, color, EmptyState, ErrorState, haptic, kes, ListSkeleton, Pill, radius, Row, Section, Segmented, space, Text } from '@/ui';
+import { Banner, Button, color, EmptyState, ErrorState, haptic, kes, ListSkeleton, Pill, radius, Refresh, Row, Section, Segmented, space, Text } from '@/ui';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Linking, Platform, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Linking, Platform, ScrollView, View } from 'react-native';
 
 const SESSION_KEY = 'reach_courier_session';
 const DASHBOARD_URL = 'https://mcloud.co.ke/org';
@@ -49,7 +49,8 @@ export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [tab, setTab] = useState<'todo' | 'done'>('todo');
-  const [notifyOff, setNotifyOff] = useState(false);
+  const push = usePushPrompt('hear about new orders');
+  const refreshPush = push.refresh;
   // Stores this account owns or administers. Empty for key-joined staff, who only run orders.
   const [managed, setManaged] = useState<ManagedStore[]>([]);
   const owner = managed.some((m) => m.current);
@@ -81,19 +82,18 @@ export default function Dashboard() {
       setError(null);
 
       // Keep this device's push token fresh; if notifications are off, offer to turn them on.
-      const perm = await Notifications.getPermissionsAsync().catch(() => null);
-      if (perm?.granted) registerForPush();
-      else setNotifyOff(true);
+      refreshPush();
     } catch (e: any) {
       setError(e?.message ?? 'Could not load your store');
     }
-  }, [router]);
+  }, [router, refreshPush]);
 
   useFocusEffect(
     useCallback(() => {
       load();
     }, [load]),
   );
+  useDataChanged(load); // back online, deliveries synced, or a new-order push
 
   async function onRefresh() {
     setRefreshing(true);
@@ -109,9 +109,12 @@ export default function Dashboard() {
         onPress: async () => {
           setBusyId(order.id);
           try {
-            await ReachAPI.markDelivered(order.id);
+            const result = await ReachAPI.markDelivered(order.id);
             haptic.success();
             await load();
+            if (result === 'queued') {
+              Alert.alert('Saved on this phone', `You’re offline. ${order.order_number} will be marked delivered as soon as you’re back online.`);
+            }
           } catch (e: any) {
             haptic.error();
             Alert.alert('Couldn’t update the order', e?.message ?? 'Try again.');
@@ -121,13 +124,6 @@ export default function Dashboard() {
         },
       },
     ]);
-  }
-
-  async function enableNotifications() {
-    const result = await registerForPush();
-    if (result === 'ok') setNotifyOff(false);
-    else if (result === 'error') Alert.alert('Couldn’t finish setting up', 'Notifications are allowed, but we couldn’t register this phone. Check your connection and try again.');
-    else Alert.alert('Notifications are off', 'Turn them on for Reach in Settings to hear about new orders.', [{ text: 'Not now', style: 'cancel' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]);
   }
 
   const { todo, done } = useMemo(() => {
@@ -142,7 +138,7 @@ export default function Dashboard() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.tint} />}
+        refreshControl={<Refresh refreshing={refreshing} onRefresh={onRefresh} tintColor={color.tint} />}
       >
         {error && !profile ? <ErrorState message={error} onRetry={load} /> : null}
         {!profile && !error ? <ListSkeleton rows={3} /> : null}
@@ -150,7 +146,7 @@ export default function Dashboard() {
         {profile && (
           <>
             <ListingBanner profile={profile} onFix={owner ? () => router.push('/deliver/store') : undefined} />
-            {notifyOff && <Banner tone="tint" icon="notifications" title="Hear about new orders" body="Turn on notifications so you know the moment someone orders." action={{ label: 'Turn on', onPress: enableNotifications }} />}
+            {push.off && <Banner tone="tint" icon="notifications" title="Hear about new orders" body="Turn on notifications so you know the moment someone orders." action={{ label: 'Turn on', onPress: push.enable }} />}
 
             {profile.approvalStatus === 'approved' && profile.listed && profile.areaName ? (
               <View style={{ marginBottom: space.lg }}>
@@ -211,7 +207,7 @@ export default function Dashboard() {
                         <Text variant="headline">{o.order_number}</Text>
                         <Text variant="footnote" tone="secondary" style={{ marginTop: 2 }}>{count} item{count === 1 ? '' : 's'} · {timeAgo(o.created_at)}</Text>
                       </View>
-                      <Pill tone={tab === 'todo' ? 'warning' : 'success'} label={tab === 'todo' ? 'Deliver' : 'Delivered'} />
+                      <Pill tone={tab === 'todo' ? 'warning' : o.pendingSync ? 'neutral' : 'success'} label={tab === 'todo' ? 'Deliver' : o.pendingSync ? 'Waiting to sync' : 'Delivered'} />
                     </View>
 
                     <View style={{ marginTop: space.md }}>

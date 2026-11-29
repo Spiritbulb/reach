@@ -1,7 +1,7 @@
 import { prepareProductPhoto } from '@/lib/image';
 import { ReachAPI, VendorProduct } from '@/lib/reach';
 import { uploadProductPhoto } from '@/lib/upload';
-import { Banner, Button, color, ErrorState, Field, haptic, ListSkeleton, radius, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, color, ErrorState, Field, ListSkeleton, radius, Row, Section, space, Text } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -44,10 +44,8 @@ export default function EditProduct() {
         onPress: async () => {
           try {
             await ReachAPI.store.deleteProduct(ownerSlug, product.id);
-            haptic.success();
             router.back();
           } catch (e) {
-            haptic.error();
             Alert.alert('Couldn’t delete', e instanceof Error ? e.message : 'Try again.');
           }
         },
@@ -96,9 +94,7 @@ export default function EditProduct() {
       const prepared = await prepareProductPhoto(result.assets[0].uri);
       const url = await uploadProductPhoto({ productId: product.id, localUri: prepared.uri, mimeType: prepared.mimeType });
       setImages((cur) => [...cur, url]);
-      haptic.success();
     } catch (e: any) {
-      haptic.error();
       setError(e?.message ?? 'The photo didn’t upload. Try again.');
     } finally {
       setUploading(false);
@@ -133,10 +129,8 @@ export default function EditProduct() {
         inventoryQuantity: trackInventory ? parsedQty : 0,
         images,
       });
-      haptic.success();
       router.back();
     } catch (e: any) {
-      haptic.error();
       setError(e?.message ?? 'Could not save changes');
     } finally {
       setSaving(false);
@@ -167,7 +161,6 @@ export default function EditProduct() {
                 accessibilityLabel={`Remove photo ${i + 1}`}
                 hitSlop={8}
                 onPress={() => {
-                  haptic.select();
                   setImages((cur) => cur.filter((u) => u !== uri));
                 }}
                 style={{ position: 'absolute', top: -6, right: -6 }}
@@ -199,7 +192,7 @@ export default function EditProduct() {
             title="Track stock"
             subtitle="Stop selling when it runs out"
             last={!trackInventory}
-            right={<Switch value={trackInventory} onValueChange={(v) => { haptic.select(); setTrackInventory(v); }} trackColor={{ true: color.tint }} />}
+            right={<Switch value={trackInventory} onValueChange={(v) => { setTrackInventory(v); }} trackColor={{ true: color.tint }} />}
           />
           {trackInventory ? (
             <View style={{ padding: space.lg, paddingBottom: 0 }}>

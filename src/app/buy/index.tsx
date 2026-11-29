@@ -5,11 +5,11 @@ import { Product, ReachAPI } from '@/lib/reach';
 import { AccountButton } from '@/ui/AccountButton';
 import { CartBar } from '@/ui/CartBar';
 import { ProductImage } from '@/ui/ProductImage';
-import { color, EmptyState, ErrorState, haptic, kes, ListSkeleton, radius, space, Text } from '@/ui';
+import { color, EmptyState, ErrorState, haptic, kes, ListSkeleton, radius, Refresh, space, Text } from '@/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, SectionList, View } from 'react-native';
+import { Pressable, SectionList, View } from 'react-native';
 
 type VendorSection = { vendorId: string; title: string; storeSlug: string | null; data: Product[] };
 
@@ -119,13 +119,12 @@ export default function Browse() {
         contentInsetAdjustmentBehavior="automatic"
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 120 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.tint} />}
+        refreshControl={<Refresh refreshing={refreshing} onRefresh={onRefresh} tintColor={color.tint} />}
         ListHeaderComponent={
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Shopping from ${label}. Change area`}
             onPress={() => {
-              haptic.select();
               router.push('/buy/area');
             }}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 44, marginBottom: space.sm, opacity: pressed ? 0.6 : 1 })}
@@ -167,7 +166,7 @@ export default function Browse() {
               qtyInCart={qty.get(item.id) ?? 0}
               onOpen={() => router.push({ pathname: '/buy/[id]', params: { id: item.id } })}
               onAdd={() => {
-                haptic.success();
+                haptic.tap();
                 addToCart(item);
               }}
             />

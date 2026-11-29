@@ -1,10 +1,10 @@
 import { Area, ReachAPI } from '@/lib/reach';
-import { Button, color, EmptyState, ErrorState, Field, haptic, ListSkeleton, Pill, Row, Section, space, Text } from '@/ui';
+import { Button, color, EmptyState, ErrorState, Field, ListSkeleton, Pill, Refresh, Row, Section, space, Text } from '@/ui';
 import { FormSheet } from '@/ui/FormSheet';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, Switch } from 'react-native';
+import { Alert, ScrollView, Switch } from 'react-native';
 
 type Draft = { parent: Area | null; name: string; lat: string; lng: string };
 
@@ -57,11 +57,9 @@ export default function AdminAreas() {
       const lat = draft.lat.trim() === '' ? null : Number(draft.lat);
       const lng = draft.lng.trim() === '' ? null : Number(draft.lng);
       await ReachAPI.adminAddArea({ name: draft.name, parentId: draft.parent?.id ?? null, lat, lng });
-      haptic.success();
       setDraft(null);
       await load();
     } catch (e: any) {
-      haptic.error();
       Alert.alert('Couldn’t add it', e?.message ?? 'Try again.');
     } finally {
       setSaving(false);
@@ -78,14 +76,14 @@ export default function AdminAreas() {
     }
   }
 
-  const toggle = (a: Area) => <Switch value={a.active !== false} onValueChange={(v) => { haptic.select(); setActive(a, v); }} trackColor={{ true: color.tint }} />;
+  const toggle = (a: Area) => <Switch value={a.active !== false} onValueChange={(v) => { setActive(a, v); }} trackColor={{ true: color.tint }} />;
 
   return (
     <ScrollView
       style={{ backgroundColor: color.bg }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={color.tint} />}
+      refreshControl={<Refresh refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={color.tint} />}
     >
       {error && !areas ? <ErrorState message={error} onRetry={load} /> : null}
       {!areas && !error ? <ListSkeleton rows={4} /> : null}

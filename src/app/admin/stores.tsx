@@ -1,9 +1,9 @@
 import { AdminVendor, ReachAPI } from '@/lib/reach';
-import { color, EmptyState, ErrorState, ListSkeleton, Pill, Row, Section, Segmented, space } from '@/ui';
+import { color, EmptyState, ErrorState, ListSkeleton, Pill, Refresh, Row, Section, Segmented, space } from '@/ui';
 import { approvalPill } from '@/ui/approval';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 type Filter = 'pending' | 'live' | 'other';
 
@@ -41,7 +41,7 @@ export default function AdminStores() {
       style={{ backgroundColor: color.bg }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={color.tint} />}
+      refreshControl={<Refresh refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={color.tint} />}
     >
       <Segmented value={filter} onChange={setFilter} options={[{ value: 'pending', label: 'Pending' }, { value: 'live', label: 'Live' }, { value: 'other', label: 'Other' }]} />
       <View style={{ height: space.lg }} />

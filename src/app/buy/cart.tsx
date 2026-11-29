@@ -59,7 +59,6 @@ export default function Cart() {
   function askToConfirm() {
     setTouched(true);
     if (!valid) {
-      haptic.warning();
       return;
     }
     setModal({ kind: 'confirm' });
@@ -119,11 +118,11 @@ export default function Cart() {
               last={i === cart.length - 1}
               right={
                 <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: color.surfaceRaised, borderRadius: radius.md }}>
-                  <Pressable accessibilityLabel={`Remove one ${l.product.name}`} hitSlop={6} onPress={() => { haptic.select(); setCartLine(l.product.id, l.qty - 1); }} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                  <Pressable accessibilityLabel={`Remove one ${l.product.name}`} hitSlop={6} onPress={() => { setCartLine(l.product.id, l.qty - 1); }} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name={l.qty === 1 ? 'trash-outline' : 'remove'} size={20} color={l.qty === 1 ? color.danger : color.tint} />
                   </Pressable>
                   <Text variant="headline" style={{ minWidth: 24, textAlign: 'center' }}>{l.qty}</Text>
-                  <Pressable accessibilityLabel={`Add one ${l.product.name}`} hitSlop={6} onPress={() => { haptic.select(); setCartLine(l.product.id, l.qty + 1); }} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                  <Pressable accessibilityLabel={`Add one ${l.product.name}`} hitSlop={6} onPress={() => { setCartLine(l.product.id, l.qty + 1); }} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name="add" size={20} color={color.tint} />
                   </Pressable>
                 </View>

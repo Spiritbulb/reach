@@ -1,5 +1,5 @@
 import { shopperSignUp } from '@/lib/shopper-auth';
-import { Banner, Button, color, Field, haptic, space, Text } from '@/ui';
+import { Banner, Button, color, Field, space, Text } from '@/ui';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput } from 'react-native';
@@ -23,11 +23,9 @@ export default function ShopperSignUp() {
     setLoading(true);
     try {
       const { signedIn } = await shopperSignUp(email, password);
-      haptic.success();
       if (signedIn) await enterShop(router);
       else setCheckEmail(true);
     } catch (e) {
-      haptic.error();
       setError(e instanceof Error ? e.message : 'Could not create your account. Try again.');
     } finally {
       setLoading(false);

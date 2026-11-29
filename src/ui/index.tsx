@@ -16,10 +16,10 @@ import {
   ViewStyle,
 } from 'react-native';
 import { color, font, FontVariant, HIT, radius, space } from './tokens';
-import { haptic } from './haptics';
 
 export { color, font, HIT, kes, radius, space } from './tokens';
 export { haptic } from './haptics';
+export { Refresh } from './Refresh';
 
 // ---------------------------------------------------------------- Text
 export function Text({
@@ -55,7 +55,6 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}
       onPress={() => {
-        haptic.tap();
         onPress();
       }}
       style={({ pressed }) => [
@@ -148,7 +147,6 @@ export function Row({
         <Pressable
           accessibilityRole="button"
           onPress={() => {
-            haptic.select();
             onPress();
           }}
           style={({ pressed }) => pressed && { backgroundColor: color.surfaceRaised }}
@@ -272,7 +270,6 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => {
-              if (!active) haptic.select();
               onChange(o.value);
             }}
             style={[styles.segment, active && styles.segmentActive]}

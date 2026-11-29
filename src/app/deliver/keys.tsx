@@ -36,10 +36,8 @@ export default function StaffKeys() {
     try {
       setFresh(await ReachAPI.createVendorKey(label.trim()));
       setLabel('');
-      haptic.success();
       setAttempt((n) => n + 1);
     } catch (e) {
-      haptic.error();
       setError(e instanceof Error ? e.message : 'Could not create a key.');
     } finally {
       setCreating(false);
@@ -55,10 +53,8 @@ export default function StaffKeys() {
         onPress: async () => {
           try {
             await ReachAPI.revokeVendorKey(k.id);
-            haptic.success();
             setAttempt((n) => n + 1);
           } catch (e) {
-            haptic.error();
             Alert.alert('Couldn’t revoke the key', e instanceof Error ? e.message : 'Try again.');
           }
         },
@@ -88,7 +84,7 @@ export default function StaffKeys() {
               style={{ marginTop: space.md }}
               onPress={async () => {
                 await Clipboard.setStringAsync(fresh);
-                haptic.success();
+                haptic.tap();
               }}
             />
           </View>

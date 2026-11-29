@@ -203,7 +203,7 @@ export default function StorePage() {
       {store.categories.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingVertical: space.md }} style={{ marginHorizontal: -space.lg }}>
           <View style={{ width: space.lg - space.sm }} />
-          <Chip label="All" active={!category} accent={accent} onPress={() => { haptic.select(); setCategory(null); }} />
+          <Chip label="All" active={!category} accent={accent} onPress={() => { setCategory(null); }} />
           {store.categories.map((c) => (
             <Chip
               key={c.slug}
@@ -211,7 +211,6 @@ export default function StorePage() {
               active={category === c.slug}
               accent={accent}
               onPress={() => {
-                haptic.select();
                 setCategory(category === c.slug ? null : c.slug);
               }}
             />
@@ -246,7 +245,7 @@ export default function StorePage() {
             qtyInCart={qty.get(item.id) ?? 0}
             onOpen={() => router.push({ pathname: '/buy/[id]', params: { id: item.id } })}
             onAdd={() => {
-              haptic.success();
+              haptic.tap();
               addToCart(item);
             }}
           />

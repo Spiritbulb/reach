@@ -1,19 +1,13 @@
 // lib/role.ts
-import { getValidAccessToken } from '@/lib/auth';
+import { api } from '@/lib/api';
 
-const MCLOUD_ORIGIN = 'https://mcloud.co.ke';
 export type Role = 'rch-customer' | 'rch-vendor' | null;
 
 export type Me = { role: Role; isAdmin: boolean; name: string | null };
 
+/** Who is signed in (WorkOS). Through api(), so it is saved and still answers offline. */
 export async function fetchMe(): Promise<Me> {
-  const token = await getValidAccessToken();
-  if (!token) throw new Error('unauthenticated');
-  const res = await fetch(`${MCLOUD_ORIGIN}/api/mobile/me`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) throw new Error('role lookup failed');
-  const user = (await res.json()).user;
+  const { user } = await api<{ user?: { role?: string; isAdmin?: boolean; name?: string } }>('/me');
   const role = user?.role;
   return {
     role: role === 'rch-customer' || role === 'rch-vendor' ? role : null,

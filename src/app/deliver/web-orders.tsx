@@ -1,9 +1,9 @@
 import { ReachAPI, WebOrder } from '@/lib/reach';
 import { useVendorProfile } from '@/lib/useVendorProfile';
-import { color, EmptyState, ErrorState, kes, ListSkeleton, Pill, radius, space, Text } from '@/ui';
+import { color, EmptyState, ErrorState, kes, ListSkeleton, Pill, radius, Refresh, space, Text } from '@/ui';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 
 // Orders on the store's own web storefront. Separate from Reach orders (which Reach pays out);
 // these are paid to the merchant directly. Read-only here: tapping one opens the web settings.
@@ -59,7 +59,7 @@ export default function WebOrders() {
       data={orders}
       keyExtractor={(o) => o.id}
       refreshControl={
-        <RefreshControl
+        <Refresh
           refreshing={refreshing}
           tintColor={color.tint}
           onRefresh={() => {

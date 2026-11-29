@@ -1,5 +1,5 @@
 import { shopperResetPassword } from '@/lib/shopper-auth';
-import { Button, color, Field, haptic, space, Text } from '@/ui';
+import { Button, color, Field, space, Text } from '@/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
@@ -18,10 +18,8 @@ export default function ShopperReset() {
     setLoading(true);
     try {
       await shopperResetPassword(email);
-      haptic.success();
       setSent(true);
     } catch (e) {
-      haptic.error();
       setError(e instanceof Error ? e.message : 'Could not send the email. Try again.');
     } finally {
       setLoading(false);

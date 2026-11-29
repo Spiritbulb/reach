@@ -2,10 +2,10 @@ import { signOut } from '@/lib/auth';
 import { orderStatusLabel } from '@/lib/order-status';
 import { normalizeKenyanPhone } from '@/lib/phone';
 import { ReachAPI, ShopOrder, ShopperProfile } from '@/lib/reach';
-import { Banner, Button, color, EmptyState, ErrorState, Field, haptic, kes, ListSkeleton, Pill, Row, Section, space, Text } from '@/ui';
+import { Banner, Button, color, EmptyState, ErrorState, Field, kes, ListSkeleton, Pill, Refresh, Row, Section, space, Text } from '@/ui';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Platform, RefreshControl, ScrollView } from 'react-native';
+import { Alert, KeyboardAvoidingView, Linking, Platform, ScrollView } from 'react-native';
 
 const SUPPORT_URL = 'https://wa.me/thatbush';
 
@@ -52,9 +52,7 @@ export default function ShopperAccount() {
     setSaving(true);
     try {
       setMe(await ReachAPI.updateShopMe({ name: name.trim(), ...(phoneNorm ? { mpesaPhone: phoneNorm } : {}) }));
-      haptic.success();
     } catch (e) {
-      haptic.error();
       Alert.alert('Couldn’t save', e instanceof Error ? e.message : 'Try again.');
     } finally {
       setSaving(false);
@@ -85,7 +83,7 @@ export default function ShopperAccount() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         refreshControl={
-          <RefreshControl
+          <Refresh
             refreshing={refreshing}
             tintColor={color.tint}
             onRefresh={async () => {

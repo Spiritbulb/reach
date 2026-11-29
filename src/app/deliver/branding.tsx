@@ -2,7 +2,7 @@ import { prepareProductPhoto } from '@/lib/image';
 import { ReachAPI } from '@/lib/reach';
 import { uploadStoreLogo } from '@/lib/upload';
 import { useVendorProfile } from '@/lib/useVendorProfile';
-import { Banner, Button, color, ErrorState, Field, haptic, ListSkeleton, space, Text } from '@/ui';
+import { Banner, Button, color, ErrorState, Field, ListSkeleton, space, Text } from '@/ui';
 import { ProductImage } from '@/ui/ProductImage';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
@@ -57,9 +57,7 @@ export default function Branding() {
     try {
       const prepared = await prepareProductPhoto(result.assets[0].uri);
       setLogo(await uploadStoreLogo({ storeId: profile.storeId, localUri: prepared.uri, mimeType: prepared.mimeType }));
-      haptic.success();
     } catch (e) {
-      haptic.error();
       setError(e instanceof Error ? e.message : 'The logo didn’t upload. Try again.');
     } finally {
       setUploading(false);
@@ -72,10 +70,8 @@ export default function Branding() {
     setError(null);
     try {
       await ReachAPI.store.updateBranding(slug, { name: name.trim(), description: description.trim() || null, logo_url: logo });
-      haptic.success();
       router.back();
     } catch (e) {
-      haptic.error();
       setError(e instanceof Error ? e.message : 'Could not save. Try again.');
     } finally {
       setSaving(false);

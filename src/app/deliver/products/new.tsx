@@ -1,6 +1,6 @@
 import { ReachAPI } from '@/lib/reach';
 import { useVendorProfile } from '@/lib/useVendorProfile';
-import { Banner, Button, color, ErrorState, Field, haptic, ListSkeleton, Row, Section, space } from '@/ui';
+import { Banner, Button, color, ErrorState, Field, ListSkeleton, Row, Section, space } from '@/ui';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Switch } from 'react-native';
@@ -35,10 +35,8 @@ export default function NewProduct() {
         track_inventory: trackInventory,
         inventory_quantity: trackInventory ? qtyNum : null,
       });
-      haptic.success();
       router.replace({ pathname: '/deliver/products/[id]', params: { id: product.id } });
     } catch (e) {
-      haptic.error();
       setError(e instanceof Error ? e.message : 'Could not add the product. Try again.');
     } finally {
       setSaving(false);

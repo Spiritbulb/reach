@@ -2,6 +2,7 @@ import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
+import { offlineStore } from '@/lib/offline/store';
 
 // Shoppers sign in with Supabase Auth: the same account they use on any mcloud web storefront.
 // Sellers and Reach admins stay on WorkOS (lib/auth.ts). The server checks this token on
@@ -65,12 +66,14 @@ function friendly(message: string): string {
 
 /** Returns whether the shopper is signed in now (false: they must confirm their email first). */
 export async function shopperSignUp(email: string, password: string): Promise<{ signedIn: boolean }> {
+  await offlineStore.clearResponses();
   const { data, error } = await shopperSupabase.auth.signUp({ email: email.trim().toLowerCase(), password });
   if (error) throw new Error(friendly(error.message));
   return { signedIn: !!data.session };
 }
 
 export async function shopperSignIn(email: string, password: string): Promise<void> {
+  await offlineStore.clearResponses(); // a new account must not see the last one's saved data
   const { error } = await shopperSupabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
   if (error) throw new Error(friendly(error.message));
 }
@@ -82,6 +85,21 @@ export async function shopperResetPassword(email: string): Promise<void> {
 
 export async function shopperSignOut(): Promise<void> {
   await shopperSupabase.auth.signOut().catch(() => {});
+  await Promise.all([offlineStore.clearResponses(), offlineStore.remove(CART_KEY)]);
+}
+
+/** Where the cart is saved (CartContext); dropped with the shopper's session. */
+export const CART_KEY = 'cart';
+
+/**
+ * Whether a shopper session is saved on this device, without touching the network. Use it to
+ * decide where the app opens: getShopperAccessToken() may come back empty while offline because
+ * supabase-js could not refresh an expired token, even though the session is still good.
+ */
+export async function hasStoredShopperSession(): Promise<boolean> {
+  // storageKey is supabase-js's own key for the session (sb-<project>-auth-token).
+  const storageKey = (shopperSupabase.auth as unknown as { storageKey: string }).storageKey;
+  return !!(await chunkedSecureStore.getItem(storageKey).catch(() => null));
 }
 
 /** A fresh access token (supabase-js refreshes it when needed), or null when signed out. */

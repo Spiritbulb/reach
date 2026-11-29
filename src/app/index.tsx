@@ -1,5 +1,5 @@
 import { getSession, signInWithGoogle, signInWithSpecialAccess } from '@/lib/auth';
-import { getShopperAccessToken } from '@/lib/shopper-auth';
+import { hasStoredShopperSession } from '@/lib/shopper-auth';
 import { Button, color, Field, space, Text } from '@/ui';
 import { Image as ExpoImage } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
@@ -22,7 +22,7 @@ export default function Landing() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([getShopperAccessToken(), getSession()])
+      Promise.all([hasStoredShopperSession(), getSession()])
         .then(([shopper, s]) => {
           if (!active) return;
           if (shopper) {

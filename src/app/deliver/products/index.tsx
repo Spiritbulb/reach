@@ -1,10 +1,10 @@
 import { ReachAPI, VendorProduct } from '@/lib/reach';
-import { color, EmptyState, ErrorState, HIT, kes, ListSkeleton, Pill, radius, space, Text } from '@/ui';
+import { color, EmptyState, ErrorState, HIT, kes, ListSkeleton, Pill, radius, Refresh, space, Text } from '@/ui';
 import { ProductImage } from '@/ui/ProductImage';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 
 export default function VendorProducts() {
   const router = useRouter();
@@ -63,7 +63,7 @@ export default function VendorProducts() {
         contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}
         data={products}
         keyExtractor={(p) => p.id}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.tint} />}
+        refreshControl={<Refresh refreshing={refreshing} onRefresh={onRefresh} tintColor={color.tint} />}
         ListEmptyComponent={
           owner ? (
             <EmptyState icon="cube-outline" title="No products yet" body="Add your first product." action={{ label: 'New product', onPress: () => router.push('/deliver/products/new') }} />
