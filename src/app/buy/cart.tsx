@@ -39,6 +39,7 @@ export default function Cart() {
   const addressRef = useRef<TextInput>(null);
 
   // Remember how to reach and find this buyer for next time; the account's M-Pesa number is the default.
+  const accountPhone = useRef<string | null>(null); // the platform profile's mpesaPhone; null when signed out or unknown
   useEffect(() => {
     Promise.all([SecureStore.getItemAsync('reach_phone'), SecureStore.getItemAsync('reach_address')]).then(([p, a]) => {
       if (p) setPhone((cur) => cur || p);
@@ -46,6 +47,7 @@ export default function Cart() {
     });
     ReachAPI.shopMe()
       .then((me) => {
+        accountPhone.current = me.mpesaPhone ?? '';
         if (me.mpesaPhone) setPhone((cur) => cur || me.mpesaPhone!);
       })
       .catch(() => {});
@@ -71,6 +73,10 @@ export default function Cart() {
     try {
       const { orderNumber } = await ReachAPI.createOrder({ areaId: selected.id, address: address.trim(), phone: phoneNorm, cart });
       SecureStore.setItemAsync('reach_phone', phoneNorm).catch(() => {});
+      // Signed-in shoppers: remember the number on their account too. Fire-and-forget; never affects the order.
+      if (accountPhone.current !== null && accountPhone.current !== phoneNorm) {
+        ReachAPI.updateShopMe({ mpesaPhone: phoneNorm }).then(() => { accountPhone.current = phoneNorm; }).catch(() => {});
+      }
       SecureStore.setItemAsync('reach_address', address.trim()).catch(() => {});
       const status = await ReachAPI.waitForPayment(orderNumber);
       if (status === 'success') {
