@@ -92,7 +92,7 @@
     },
     "updates": {
       "url": "https://u.expo.dev/120635c0-b5b3-408c-82bd-5ae66c8e3c27",
-      "fallbackToCacheTimeout": 5000
+      "fallbackToCacheTimeout": 0
     }
   }
 }
