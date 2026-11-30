@@ -16,6 +16,10 @@ on:
         options:
           - Complete OTA rollout
           - Roll back
+      runtime:
+        description: Runtime (store build fingerprint) to act on. Blank = the newest. Set it to production's build while a newer build waits on Play internal.
+        required: false
+        type: string
 
 concurrency:
   group: ship
@@ -39,4 +43,5 @@ jobs:
       - name: Run
         env:
           ACTION: ${{ inputs.action == 'Roll back' && 'rollback' || 'complete' }}
-        run: node --experimental-strip-types scripts/release/rollout.ts "$ACTION"
+          RUNTIME: ${{ inputs.runtime }}
+        run: node --experimental-strip-types scripts/release/rollout.ts "$ACTION" "$RUNTIME"

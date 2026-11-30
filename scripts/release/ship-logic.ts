@@ -29,8 +29,24 @@ export function planShip(i: { hash: string; hasNativeTag: boolean; critical: boo
     return {
       path: 'blocked',
       reason:
-        "An OTA rollout is still partial for this build. Run 'Complete OTA rollout' or 'Roll back', then 'Retry ship' for this release.",
+        "An OTA rollout is still partial for this build. Run Actions → OTA rollout (Complete OTA rollout or Roll back), then Actions → Ship with the newest release tag.",
     };
   }
   return { path: 'ota', rollout: i.critical ? CRITICAL_ROLLOUT : NORMAL_ROLLOUT };
+}
+
+function semver(tag: string): [number, number, number] | null {
+  const m = /^v(\d+)\.(\d+)\.(\d+)$/.exec(tag);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/**
+ * True when `tag` is the highest vX.Y.Z tag in `tags`. Only the newest release may ship: re-shipping an older one
+ * would publish stale code as the newest OTA update (the newest release already contains the older one's commits).
+ */
+export function isNewestRelease(tag: string, tags: string[]): boolean {
+  const versions = tags.map(semver).filter((v): v is [number, number, number] => v !== null);
+  if (!semver(tag) || !tags.includes(tag)) return false;
+  const newest = versions.reduce((a, b) => (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0 ? a : b);
+  return `v${newest.join('.')}` === tag;
 }

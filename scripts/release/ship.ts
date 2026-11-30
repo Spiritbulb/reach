@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { listProductionUpdates } from './eas.ts';
 import { fingerprintHash } from './fingerprint.ts';
-import { isCritical, planShip } from './ship-logic.ts';
+import { isCritical, isNewestRelease, planShip } from './ship-logic.ts';
 
 function git(args: string[]): string {
   return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -28,9 +28,14 @@ function output(values: Record<string, string>) {
 }
 
 const tag = process.argv[2];
-if (!tag || !/^v\d+\.\d+\.\d+/.test(tag)) {
+if (!tag || !/^v\d+\.\d+\.\d+$/.test(tag)) {
   console.error('usage: ship.ts vX.Y.Z');
   process.exit(2);
+}
+const allTags = git(['tag', '--list', 'v*']).split('\n').filter(Boolean);
+if (!isNewestRelease(tag, allTags)) {
+  console.error(`${tag} is not the newest release, so it can't ship (it would replace newer code). Ship the newest v* tag instead; it includes ${tag}'s commits.`);
+  process.exit(1);
 }
 const version = tag.slice(1);
 const critical = isCritical(releaseCommitBodies(tag));

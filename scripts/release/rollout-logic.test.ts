@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { planComplete, planRollback } from './rollout-logic.ts';
+import { planComplete, planRollback, runtimesWithUpdates } from './rollout-logic.ts';
 import type { UpdateGroup } from './ship-logic.ts';
 
 // Lists are newest first, as `eas update:list` returns them.
@@ -25,4 +25,16 @@ test('planRollback: full newest republishes previous on same runtime', () => {
 test('planRollback: only update on runtime goes to embedded', () => {
   assert.deepEqual(planRollback([g('b', null), g('x', null, 'h0')]), { kind: 'embedded', runtimeVersion: 'h1' });
   assert.equal(planRollback([]), null);
+});
+
+test('a runtime filter reaches the build production is on, not just the newest', () => {
+  // h2 is a newer build still on Play internal; production users are on h1.
+  const list = [g('c', null, 'h2'), g('b', null, 'h1'), g('a', null, 'h1')];
+  assert.deepEqual(planRollback(list, 'h1'), { kind: 'republish', group: 'a' });
+  assert.deepEqual(planRollback(list, 'h3'), null);
+  assert.deepEqual(planComplete([g('c', 20, 'h2'), g('b', 20, 'h1')], 'h1'), { group: 'b' });
+});
+
+test('runtimesWithUpdates lists runtimes newest first, once each', () => {
+  assert.deepEqual(runtimesWithUpdates([g('c', null, 'h2'), g('b', null, 'h1'), g('a', null, 'h2')]), ['h2', 'h1']);
 });

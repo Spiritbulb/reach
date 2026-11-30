@@ -54,6 +54,8 @@ A green push to `main` releases on its own (`.github/workflows/release.yml`):
 - **OTA updates start at 20% of users.** Widen or undo them from GitHub → Actions → **OTA rollout** → Run workflow:
   *Complete OTA rollout* takes the newest partial rollout to 100%; *Roll back* reverts it while partial, or once at
   100% republishes the update before it on the same build (or the build's embedded bundle if there is none).
+  Both act on the newest build's runtime unless you fill in **runtime**: while a newer build waits on Play internal,
+  enter the runtime of the build production users are on (the run prints the runtimes that have updates).
   Pressing *Roll back* twice in a row re-applies the update you just rolled back, so check the EAS dashboard first.
   A new release can't ship while a rollout is still partial: its ship job fails and says so; complete or roll back,
   then retry.
@@ -61,7 +63,8 @@ A green push to `main` releases on its own (`.github/workflows/release.yml`):
   at once, and the app shows a restart prompt for it. Routine updates download quietly and apply on the next cold
   start, with an "Update ready" row in Preferences for anyone who wants it sooner.
 - **A failed ship** (build, upload, blocked rollout) leaves the tag and release in place. Fix the cause, then
-  Actions → **Ship** → Run workflow with the tag to retry.
+  Actions → **Ship** → Run workflow with the **newest** `v*` tag. Ship refuses older tags, because they would
+  replace newer code; the newest release already contains their commits.
 - **Promote native builds soon after testing.** A store build waits on Play's internal track until it's promoted in
   Play Console. Until then, every later OTA release targets the new build's fingerprint, so it reaches only internal
   testers; production users get nothing new until the promotion.
