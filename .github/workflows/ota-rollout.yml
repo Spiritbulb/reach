@@ -1,0 +1,47 @@
+name: OTA rollout
+run-name: OTA rollout – ${{ inputs.action }}
+
+# Run by hand from the Actions tab. OTA updates go out to 20% of users first (see ship.yml).
+#   Complete OTA rollout – widen the newest partial rollout to everyone.
+#   Roll back            – undo the newest update: revert it while partial; once at 100%, republish the update
+#                          before it on the same build, or fall back to the build's embedded bundle.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        required: true
+        type: choice
+        options:
+          - Complete OTA rollout
+          - Roll back
+      runtime:
+        description: Runtime (store build fingerprint) to act on. Blank = the newest. Set it to production's build while a newer build waits on Play internal.
+        required: false
+        type: string
+
+concurrency:
+  group: ship
+  cancel-in-progress: false
+
+jobs:
+  rollout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Run
+        env:
+          ACTION: ${{ inputs.action == 'Roll back' && 'rollback' || 'complete' }}
+          RUNTIME: ${{ inputs.runtime }}
+        run: node --experimental-strip-types scripts/release/rollout.ts "$ACTION" "$RUNTIME"

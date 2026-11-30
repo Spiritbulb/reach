@@ -1,0 +1,64 @@
+name: Release
+
+# Every pull request and push to main is checked. A green push to main runs semantic-release, which reads the
+# conventional commits since the last v* tag (feat → minor, fix/perf → patch, `!` or BREAKING CHANGE → major,
+# anything else → no release), tags vX.Y.Z and publishes a GitHub Release. When it releases, ship.yml ships it:
+# an OTA update if a store build exists for the native fingerprint, otherwise a new store build. See AGENTS.md.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: release-${{ github.ref }}
+  # Never cancel a run on main: it may be halfway through tagging or shipping a release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  release:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the tag, create the release
+      issues: write # semantic-release opens an issue if a release fails
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.semrel.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # semantic-release needs every tag and commit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - id: semrel
+        run: npx semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  ship:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    permissions:
+      contents: write # push the native/<fingerprint> tag after a store upload
+    uses: ./.github/workflows/ship.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+    secrets: inherit

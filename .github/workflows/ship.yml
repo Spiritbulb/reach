@@ -1,0 +1,119 @@
+name: Ship
+run-name: Ship ${{ inputs.tag }}
+
+# Ships one release tag. Called by release.yml after semantic-release tags a version; also runnable by hand from
+# the Actions tab ("Run workflow", enter the tag) to retry a release whose ship failed.
+#
+#   OTA path   – a store build exists for this native fingerprint (tag native/<hash>): eas update to the
+#                production branch, at 20% (or 100% when a commit has the footer `Critical-Update: yes`).
+#   Build path – no store build for this fingerprint: build the AAB on this runner with `eas build --local`
+#                (EAS signing credentials and versionCode, no EAS build minutes), upload it to Play internal,
+#                then tag native/<hash>.
+#
+# Secrets: EXPO_TOKEN, PLAY_SERVICE_ACCOUNT_JSON.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to ship, e.g. v1.1.0
+        required: true
+        type: string
+
+concurrency:
+  group: ship
+  cancel-in-progress: false
+
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0 # ship.ts reads the commits since the previous release tag
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - id: plan
+        run: node --experimental-strip-types scripts/release/ship.ts "${{ inputs.tag }}"
+
+      # ── OTA path ──────────────────────────────────────────────────────────────
+      - name: Publish OTA update
+        if: steps.plan.outputs.path == 'ota'
+        env:
+          REACH_APP_VERSION: ${{ steps.plan.outputs.version }}
+          REACH_CRITICAL_UPDATE: ${{ steps.plan.outputs.critical == '1' && '1' || '' }}
+          ROLLOUT: ${{ steps.plan.outputs.rollout }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          args=(update --branch production --environment production --platform android --message "$TAG" --non-interactive)
+          if [ "$ROLLOUT" != "100" ]; then args+=(--rollout-percentage "$ROLLOUT"); fi
+          eas "${args[@]}"
+
+      # ── Build path ────────────────────────────────────────────────────────────
+      - name: Set up JDK 17
+        if: steps.plan.outputs.path == 'build'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK
+        if: steps.plan.outputs.path == 'build'
+        uses: android-actions/setup-android@v3
+
+      - name: Raise Gradle memory
+        if: steps.plan.outputs.path == 'build'
+        # The user-level gradle.properties overrides the generated project's. Release analysis tasks ran out of
+        # Metaspace on the default runner settings in mcloud-mobile's build.
+        run: |
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError"
+            echo "org.gradle.daemon=false"
+          } >> ~/.gradle/gradle.properties
+
+      - name: Build AAB
+        if: steps.plan.outputs.path == 'build'
+        env:
+          REACH_APP_VERSION: ${{ steps.plan.outputs.version }}
+        run: eas build --local --platform android --profile production --non-interactive --output reach.aab
+
+      - name: Upload to Play internal
+        if: steps.plan.outputs.path == 'build'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5; pinned: this step receives the Play service-account key
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: app.spiritb.reach
+          releaseFiles: reach.aab
+          releaseName: ${{ inputs.tag }}
+          track: internal
+          status: completed
+
+      - name: Record the store build for this fingerprint
+        # Only reached when the upload succeeded: later releases with this fingerprint ship as OTA updates.
+        if: steps.plan.outputs.path == 'build'
+        env:
+          HASH: ${{ steps.plan.outputs.hash }}
+        run: |
+          git tag "native/$HASH"
+          git push origin "refs/tags/native/$HASH"
