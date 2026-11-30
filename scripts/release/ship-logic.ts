@@ -1,12 +1,12 @@
 // Decides how a release ships: an over-the-air update to the store build that matches the native fingerprint,
 // or a new store build when no build exists for it yet. Pure; scripts/release/ship.ts does the I/O.
 
+/** One update group on the production branch. Lists of these are newest first, as `eas update:list` returns them. */
 export type UpdateGroup = {
   group: string;
   runtimeVersion: string;
   /** null when the update is not a rollout (everyone gets it). */
   rolloutPercentage: number | null;
-  createdAt: string;
 };
 
 export type ShipPlan = { path: 'build' } | { path: 'ota'; rollout: 20 | 100 } | { path: 'blocked'; reason: string };

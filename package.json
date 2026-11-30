@@ -1,7 +1,7 @@
 {
   "name": "reach",
   "main": "expo-router/entry",
-  "version": "1.0.0",
+  "version": "0.0.0-semantically-released",
   "dependencies": {
     "@expo/ui": "~57.0.26",
     "@expo/vector-icons": "^15.0.2",
@@ -48,9 +48,13 @@
     "supabase": "^2.118.0"
   },
   "devDependencies": {
+    "@semantic-release/exec": "^7.1.0",
+    "@types/node": "^24.19.4",
     "@types/react": "~19.2.2",
+    "conventional-changelog-conventionalcommits": "^9.3.1",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~57.0.2",
+    "semantic-release": "^25.0.9",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -61,9 +65,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test": "node --test --experimental-strip-types \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
-    "build:prod": "npx eas-cli build -p android --profile production",
     "build:dev": "npx eas-cli build -p android --profile development",
-    "update": "npx eas-cli update --branch production --environment production --message \"new stuff\""
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts"
   },
   "private": true
 }

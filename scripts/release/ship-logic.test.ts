@@ -14,7 +14,6 @@ const u = (p: number | null, rt = 'h1'): UpdateGroup => ({
   group: 'g',
   runtimeVersion: rt,
   rolloutPercentage: p,
-  createdAt: '2026-11-30T00:00:00Z',
 });
 
 test('planShip: new fingerprint builds', () => {
