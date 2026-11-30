@@ -80,6 +80,9 @@ jobs:
       - name: Set up Android SDK
         if: steps.plan.outputs.path == 'build'
         uses: android-actions/setup-android@v3
+        with:
+          # The default `tools` package no longer exists, so sdkmanager exits 1. The runner image ships the SDK; this just accepts licenses.
+          packages: platform-tools
 
       - name: Raise Gradle memory
         if: steps.plan.outputs.path == 'build'
