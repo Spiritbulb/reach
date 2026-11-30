@@ -60,7 +60,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "node --test --experimental-strip-types \"src/**/*.test.ts\"",
+    "test": "node --test --experimental-strip-types \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "build:prod": "npx eas-cli build -p android --profile production",
     "build:dev": "npx eas-cli build -p android --profile development",
     "update": "npx eas-cli update --branch production --environment production --message \"new stuff\""
