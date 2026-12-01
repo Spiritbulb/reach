@@ -1,6 +1,7 @@
 // lib/api.ts
 import { getValidAccessToken } from '@/lib/auth';
-import { isFresh, markAllStale } from '@/lib/offline/cache-policy';
+import { freshness, markAllStale, staleSince } from '@/lib/offline/cache-policy';
+import { emitDataChanged } from '@/lib/offline/events';
 import { net } from '@/lib/offline/net';
 import { CACHE_PREFIX, offlineStore } from '@/lib/offline/store';
 import { getShopperAccessToken, shopperSignOut } from '@/lib/shopper-auth';
@@ -23,12 +24,19 @@ export function isOffline(e: unknown): boolean {
 
 type Saved = { at: number; data: unknown };
 
+// Reads of the same path already on their way (several screens and hooks ask for the profile at
+// once): later callers share the first request instead of sending their own. Only a request sent
+// after the last markAllStale is shared: one sent before a change may carry what the change replaced.
+const inFlight = new Map<string, { at: number; p: Promise<unknown> }>();
+
 /**
- * Every API call goes through here. Reads (GET) are saved on the device and answered from that
- * copy while it is fresh (see cache-policy.ts), and from any saved copy when mcloud can't be
- * reached, so screens keep working offline. Pass `cache: 'no-store'` for reads that must be live
- * (payment polling). Writes need the network: they fail fast offline, and on success mark every
- * saved read stale so the next visit shows the change.
+ * Every API call goes through here. Reads (GET) are saved on the device. A saved copy is used
+ * without asking mcloud while it is fresh, shown at once and refreshed in the background once it
+ * has aged (screens listening with useDataChanged reload when the new copy differs), and used
+ * whatever its age when mcloud can't be reached, so screens keep working offline (see
+ * cache-policy.ts). Pass `cache: 'no-store'` for reads that must be live (payment polling). Writes
+ * need the network: they fail fast offline, and on success mark every saved read stale so the next
+ * visit waits for the change.
  */
 async function call<T>(
   scope: 'w' | 's',
@@ -40,14 +48,56 @@ async function call<T>(
   const read = (init.method ?? 'GET').toUpperCase() === 'GET';
   const live = init.cache === 'no-store';
   const key = `${CACHE_PREFIX}${scope}:${path}`;
+  const send = () => request<T>(key, read, getToken, path, init, onUnauthorized);
 
-  let saved: Saved | null = null;
-  if (read && !live) {
-    saved = await offlineStore.get<Saved>(key);
-    if (saved && (isFresh(saved.at, path) || !net.isOnline())) return saved.data as T;
+  if (!read) {
+    if (!net.isOnline()) throw new OfflineError();
+    return send();
   }
-  if (!read && !net.isOnline()) throw new OfflineError();
+  if (live) return send();
 
+  const saved = await offlineStore.get<Saved>(key);
+  if (saved) {
+    if (!net.isOnline()) return saved.data as T;
+    const state = freshness(saved.at, path);
+    if (state === 'fresh') return saved.data as T;
+    if (state === 'refresh') {
+      shared(key, send)
+        .then((data) => {
+          if (JSON.stringify(data) !== JSON.stringify(saved.data)) emitDataChanged();
+        })
+        .catch(() => {}); // the saved copy stays on screen; the next visit tries again
+      return saved.data as T;
+    }
+  }
+  try {
+    return await shared(key, send);
+  } catch (e) {
+    if (saved && isOffline(e)) return saved.data as T;
+    throw e;
+  }
+}
+
+function shared<T>(key: string, send: () => Promise<T>): Promise<T> {
+  const current = inFlight.get(key);
+  if (current && current.at > staleSince()) return current.p as Promise<T>;
+  const entry = { at: Date.now(), p: send() as Promise<unknown> };
+  entry.p = entry.p.finally(() => {
+    if (inFlight.get(key) === entry) inFlight.delete(key);
+  });
+  inFlight.set(key, entry);
+  return entry.p as Promise<T>;
+}
+
+/** One request to mcloud. Saves a read's answer; a write's success marks every saved read stale. */
+async function request<T>(
+  key: string,
+  read: boolean,
+  getToken: () => Promise<string | null>,
+  path: string,
+  init: RequestInit,
+  onUnauthorized?: () => Promise<void>,
+): Promise<T> {
   try {
     const token = await getToken();
     if (!token) throw new Error('unauthenticated');
@@ -80,7 +130,6 @@ async function call<T>(
   } catch (e) {
     if (!isOffline(e)) throw e;
     net.reportFailure();
-    if (saved) return saved.data as T;
     throw new OfflineError();
   }
 }

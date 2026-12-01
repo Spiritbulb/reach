@@ -1,5 +1,6 @@
 import { useArea } from '@/lib/area';
 import { useCart } from '@/lib/CartContext';
+import { useDataChanged } from '@/lib/offline/events';
 import { productCache } from '@/lib/productCache';
 import { Product, ReachAPI } from '@/lib/reach';
 import { AccountButton } from '@/ui/AccountButton';
@@ -72,6 +73,7 @@ export default function Browse() {
     setProducts(null);
     load();
   }, [load]);
+  useDataChanged(load); // a background refresh brought newer products, or a push
 
   const qty = useMemo(() => new Map(cart.map((l) => [l.product.id, l.qty])), [cart]);
 

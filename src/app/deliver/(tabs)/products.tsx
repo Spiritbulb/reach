@@ -1,3 +1,4 @@
+import { useDataChanged } from '@/lib/offline/events';
 import { ReachAPI, VendorProduct } from '@/lib/reach';
 import { useStoreRole } from '@/lib/useStoreRole';
 import { EmptyState, ErrorState, HIT, kes, ListSkeleton, Pill, radius, Refresh, space, Text, useColors } from '@/ui';
@@ -31,6 +32,7 @@ export default function VendorProducts() {
       load();
     }, [load]),
   );
+  useDataChanged(load); // a background refresh brought a newer list
 
   async function onRefresh() {
     setRefreshing(true);
