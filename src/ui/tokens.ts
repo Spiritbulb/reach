@@ -1,6 +1,6 @@
 // Design tokens for Reach. One place for colour, spacing, radius and type, so every screen reads as
 // one app. The palette follows Apple's dark system colours (elevated surfaces get lighter, not darker)
-// with Reach's gold as the single accent. Secondary text is #9a9aa0 on #000: about 7:1, readable
+// with Reach's gold as the single accent (iOS blue in light mode). Secondary text is #9a9aa0 on #000: about 7:1, readable
 // outdoors (the old #525256 was 2.4:1).
 import { Platform, TextStyle } from 'react-native';
 

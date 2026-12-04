@@ -1,7 +1,7 @@
 // Reach colour palettes. Import-free (no react-native) so Node tests can load it; tokens.ts re-exports.
 // Dark follows Apple's dark system colours with Reach's gold as the single accent. Secondary text is
-// #9a9aa0 on #000: about 7:1, readable outdoors. Light keeps the same keys; its accent and status
-// colours are darkened so small (12 px) Pill/Banner text reaches 4.5:1 on its soft fill (see contrast.test.ts).
+// #9a9aa0 on #000: about 7:1, readable outdoors. Light keeps the same keys but uses iOS blue as its accent;
+// the accent and status colours are darkened so small (12 px) Pill/Banner text reaches 4.5:1 on its soft fill (see contrast.test.ts).
 export const dark = {
   bg: '#000000', // screen background
   surface: '#1c1c1e', // grouped list rows, cards
@@ -33,11 +33,11 @@ export const light: Palette = {
   secondary: '#5c5c61', // 5.30:1 on surfaceRaised, 4.59:1 on the darkest soft fill
   tertiary: '#8e8e93',
   separator: 'rgba(0,0,0,0.12)',
-  tint: '#b45309', // deep amber: 5.02:1 on white (text, icons, links); see contrast.test.ts for Pill text
-  tintFill: '#d6bd3e', // bright gold fill: onTint on it is 9.74:1 (tint #b45309 would be 3.0:1 or less)
-  onTint: '#1a1500',
-  tintSoft: 'rgba(180,83,9,0.14)',
-  tintOnSoft: '#9a4507', // deeper amber for 12 px Pill/Banner text: 4.85:1 on tintSoft over bg (tint itself is 3.75:1)
+  tint: '#0066cc', // iOS blue, deepened: 5.57:1 on white (system #007aff is 4.02:1, too weak for text)
+  tintFill: '#0066cc', // the same blue as a fill: white onTint on it is 5.57:1
+  onTint: '#ffffff',
+  tintSoft: 'rgba(0,122,255,0.14)', // system blue haze
+  tintOnSoft: '#0055b3', // deeper blue for 12 px Pill/Banner text: 5.36:1 on tintSoft over bg (tint itself is 4.19:1)
   danger: '#bb0016',
   dangerSoft: 'rgba(187,0,22,0.14)',
   success: '#176b2d',
