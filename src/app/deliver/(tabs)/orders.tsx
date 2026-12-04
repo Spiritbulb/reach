@@ -1,4 +1,5 @@
 import { ReachAPI, ReachOrder, VendorEarnings, VendorProfile } from '@/lib/reach';
+import { openOnWeb } from '@/lib/open-on-web';
 import { useDataChanged } from '@/lib/offline/events';
 import { setToDeliverCount } from '@/lib/toDeliverCount';
 import { usePushPrompt } from '@/lib/usePushPrompt';
@@ -11,7 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, View } from 'react-native';
 
 const SESSION_KEY = 'reach_courier_session';
-const DASHBOARD_URL = 'https://mcloud.co.ke/org';
+const DASHBOARD_PATH = '/org';
 
 function timeAgo(iso?: string) {
   if (!iso) return '';
@@ -25,7 +26,7 @@ function timeAgo(iso?: string) {
 
 function ListingBanner({ profile, onFix }: { profile: VendorProfile; onFix?: () => void }) {
   // Owners fix their listing in the app; key-joined staff are pointed at the web dashboard.
-  const open = onFix ?? (() => Linking.openURL(DASHBOARD_URL).catch(() => {}));
+  const open = onFix ?? (() => openOnWeb(DASHBOARD_PATH));
   switch (profile.approvalStatus) {
     case 'approved':
       return profile.listed ? null : (

@@ -1,12 +1,13 @@
+import { openOnWeb } from '@/lib/open-on-web';
 import { ReachAPI, WebOrder } from '@/lib/reach';
 import { useVendorProfile } from '@/lib/useVendorProfile';
+import { webPathFromUrl } from '@/lib/web-path';
 import { EmptyState, ErrorState, kes, ListSkeleton, Pill, radius, Refresh, space, Text, useColors } from '@/ui';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 
 // Orders on the store's own web storefront. Separate from Reach orders (which Reach pays out);
-// these are paid to the merchant directly. Read-only here: tapping one opens the web settings.
+// these are paid to the merchant directly. Read-only here: tapping one opens the web settings, signed in.
 
 function statusPill(o: WebOrder) {
   if (o.fulfillment_status === 'fulfilled') return <Pill tone="success" label="Fulfilled" />;
@@ -22,12 +23,15 @@ export default function WebOrders() {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const [settingsUrl, setSettingsUrl] = useState<string | null>(null);
+  const [settingsPath, setSettingsPath] = useState<string | null>(null);
   const slug = profile?.storeSlug ?? null;
 
   useEffect(() => {
     ReachAPI.vendorStores()
-      .then((list) => setSettingsUrl(list.find((s) => s.current)?.settingsUrl ?? null))
+      .then((list) => {
+        const url = list.find((s) => s.current)?.settingsUrl;
+        setSettingsPath(url ? webPathFromUrl(url) : null);
+      })
       .catch(() => {});
   }, []);
 
@@ -76,8 +80,8 @@ export default function WebOrders() {
         return (
           <Pressable
             accessibilityRole="button"
-            disabled={!settingsUrl}
-            onPress={() => settingsUrl && WebBrowser.openBrowserAsync(`${settingsUrl}/orders`).catch(() => {})}
+            disabled={!settingsPath}
+            onPress={() => settingsPath && openOnWeb(`${settingsPath}/orders`)}
             style={({ pressed }) => ({ padding: space.lg, borderRadius: radius.lg, backgroundColor: pressed ? color.surfaceRaised : color.surface })}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
